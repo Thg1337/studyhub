@@ -3,14 +3,17 @@ import { MotionConfig } from 'framer-motion'
 import { Routes, Route, Link, useLocation } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import Navbar from './components/Navbar.jsx'
-import Scratchpad from './components/Scratchpad.jsx'
+import LoadBoundary from './components/LoadBoundary.jsx'
 import Hero from './components/Hero.jsx'
 import SubjectCards from './components/SubjectCards.jsx'
 import Footer from './components/Footer.jsx'
 import { ToastProvider } from './components/Toast.jsx'
 import { ThemeProvider } from './components/ThemeToggle.jsx'
+import { getPageMetadata, notFoundPage } from './lib/pageMetadata.js'
+import { updateMetadata } from './lib/updateMetadata.js'
 
 const ChatAI = lazy(() => import('./components/ChatAI.jsx'))
+const Scratchpad = lazy(() => import('./components/Scratchpad.jsx'))
 const loadQuiz = () => import('./pages/Quiz.jsx')
 const loadExplore = () => import('./pages/Explore.jsx')
 const loadSimulados = () => import('./pages/Simulados.jsx')
@@ -34,14 +37,14 @@ const routeLoaders = {
 }
 
 function preloadRoute(path) {
-  const loader = Object.entries(routeLoaders).find(([prefix]) => path.startsWith(prefix))?.[1]
-  loader?.()
+  const loader = routeLoaders[`/${path.split('/')[1]}`]
+  if (typeof loader === 'function') loader().catch(() => {})
 }
 
 const method = [
   {
-    title: 'Diagnóstico, não chute',
-    text: 'O índice mostra onde você perde pontos, com faixa de incerteza em vez de um número inventado.'
+    title: 'Diagnóstico por área',
+    text: 'Veja seu desempenho por área e a faixa de incerteza do resultado.'
   },
   {
     title: 'Cada erro vira revisão',
@@ -49,7 +52,7 @@ const method = [
   },
   {
     title: 'Tutor com contexto',
-    text: 'A IA recebe a questão, sua resposta e o gabarito — e explica só o que faltou.'
+    text: 'Peça uma dica ou uma explicação com o texto da questão e, depois da resposta, o gabarito.'
   }
 ]
 
@@ -81,9 +84,8 @@ function MethodSection() {
               key={item.title}
               data-reveal
               style={{ '--reveal-delay': `${index * 60}ms` }}
-              className="grid gap-2 border-t border-line py-7 sm:grid-cols-[3rem_1fr]"
+              className="border-t border-line py-7"
             >
-              <span className="font-display text-sm font-semibold text-accent">0{index + 1}</span>
               <div>
                 <h3 className="font-display text-xl font-semibold tracking-tight">{item.title}</h3>
                 <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted">{item.text}</p>
@@ -111,7 +113,7 @@ function ClosingBand() {
           Sem cadastro e sem assinatura. Abra a prática e comece pela matéria que você mais precisa.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link to="/quiz/Matemática" className="btn btn-primary">
+          <Link to="/quiz/Matemática?estudo=treino" className="btn btn-primary">
             Abrir a prática <ArrowRight className="h-4 w-4" />
           </Link>
           <Link to="/simulados" className="btn btn-ghost">Fazer um simulado</Link>
@@ -121,29 +123,76 @@ function ClosingBand() {
   )
 }
 
+function PageNotice({ failed = false }) {
+  return (
+    <main className="mx-auto max-w-3xl px-6 pb-24 pt-36">
+      <h1 className="font-display text-3xl font-bold sm:text-4xl">
+        {failed ? 'A página não carregou' : 'Página não encontrada'}
+      </h1>
+      <p className="mt-4 text-muted">
+        {failed ? 'Verifique a conexão e recarregue para tentar novamente.' : 'Confira o endereço ou volte para o início para escolher o que estudar.'}
+      </p>
+      <div className="mt-6 flex flex-wrap gap-3">
+        {failed && (
+          <button type="button" onClick={() => window.location.reload()} className="btn btn-primary">Recarregar página</button>
+        )}
+        <Link to="/" className={failed ? 'btn btn-ghost' : 'btn btn-primary'}>Voltar ao início</Link>
+      </div>
+    </main>
+  )
+}
+
+function ToolNotice({ name, onClose }) {
+  return (
+    <aside className="fixed inset-x-4 bottom-4 z-[60] max-w-sm rounded-2xl border border-line bg-[var(--bg-raised)] p-4 sm:left-auto sm:right-6">
+      <p role="alert">Não foi possível abrir {name}. Recarregue a página para tentar novamente.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>Recarregar</button>
+        <button type="button" className="btn btn-ghost" onClick={onClose}>Fechar aviso</button>
+      </div>
+    </aside>
+  )
+}
+
 export default function App() {
   // null até a primeira abertura; depois mantemos o tutor montado para preservar a conversa.
   const [chatOpen, setChatOpen] = useState(null)
-  const [scratchpadOpen, setScratchpadOpen] = useState(false)
+  const [scratchpadOpen, setScratchpadOpen] = useState(null)
   const [chatContext, setChatContext] = useState('')
+  const chatTrigger = useRef(null)
   // Mantém a página atual visível enquanto o código da próxima rota carrega.
   const location = useDeferredValue(useLocation())
   const contentRef = useRef(null)
   const previousPath = useRef(location.pathname)
   const [pageAnnouncement, setPageAnnouncement] = useState('')
+  const validPath = getPageMetadata(location.pathname) !== notFoundPage
+
+  function openChat(context, trigger = document.activeElement) {
+    chatTrigger.current = trigger
+    setChatContext(context || '')
+    setChatOpen(true)
+  }
+
+  useEffect(() => {
+    updateMetadata(location.pathname)
+  }, [location.pathname])
 
   useEffect(() => {
     if (previousPath.current === location.pathname) return
+    if (chatOpen) {
+      setChatOpen(false)
+      return
+    }
     previousPath.current = location.pathname
 
     const content = contentRef.current
+    if (!content) return
     const focusTitle = () => {
       const title = content?.querySelector('h1')
       if (!title) return false
       title.tabIndex = -1
       title.focus()
       const name = title.textContent.trim()
-      document.title = `${name} | StudyHub`
       setPageAnnouncement(`Página: ${name}`)
       return true
     }
@@ -154,58 +203,63 @@ export default function App() {
     })
     observer.observe(content, { childList: true, subtree: true })
     return () => observer.disconnect()
-  }, [location.pathname])
+  }, [location.pathname, chatOpen])
 
   return (
-    <MotionConfig reducedMotion="never">
-    <ThemeProvider>
-      <ToastProvider>
-        <div className="relative min-h-screen">
-          <a href="#conteudo-principal" className="skip-link">Pular para o conteúdo principal</a>
-          <Navbar currentLocation={location} onOpenChat={() => { setChatContext(''); setChatOpen(true) }}
-            scratchpadOpen={scratchpadOpen} onToggleScratchpad={() => setScratchpadOpen((value) => !value)}
-            onPreloadRoute={preloadRoute} />
-          <span className="sr-only" role="status" aria-live="polite">{pageAnnouncement}</span>
-          <Suspense fallback={<main className="px-6 pt-28" role="status">Carregando página…</main>}>
-            <div
-              ref={contentRef}
-              key={location.pathname}
-              id="conteudo-principal"
-              tabIndex="-1"
-            >
-              <div className={location.pathname === '/' ? undefined : 'page-enter'}>
-              <Routes location={location}>
-                <Route
-                  path="/"
-                  element={
-                    <main aria-label="Página inicial">
-                      <Hero />
-                      <SubjectCards />
-                      <MethodSection />
-                      <ClosingBand />
-                    </main>
-                  }
-                />
-                <Route path="/quiz/:subject" element={<Quiz onOpenChat={(ctx) => { setChatContext(ctx || ''); setChatOpen(true) }} />} />
-                <Route path="/explore" element={<Explore />} />
-                <Route path="/simulados" element={<Simulados onOpenChat={(ctx) => { setChatContext(ctx); setChatOpen(true) }} />} />
-                <Route path="/flashcards" element={<Flashcards />} />
-                <Route path="/favoritas" element={<Favoritas onOpenChat={(ctx) => { setChatContext(ctx); setChatOpen(true) }} />} />
-                <Route path="/progresso" element={<Progresso />} />
-              </Routes>
+    <MotionConfig reducedMotion="user">
+      <ThemeProvider>
+        <ToastProvider>
+          <div className="relative min-h-screen">
+            <a href="#conteudo-principal" className="skip-link">Pular para o conteúdo principal</a>
+            <Navbar currentLocation={location} onOpenChat={openChat}
+              scratchpadOpen={Boolean(scratchpadOpen)} onToggleScratchpad={() => setScratchpadOpen((value) => !value)}
+              onPreloadRoute={preloadRoute} />
+            <span className="sr-only" role="status" aria-live="polite">{pageAnnouncement}</span>
+            <Suspense fallback={<main id="conteudo-principal" tabIndex="-1" className="px-6 pt-28"><p role="status">Carregando página…</p></main>}>
+              <div ref={contentRef} key={location.pathname} id="conteudo-principal" tabIndex="-1"
+                className={location.pathname === '/' ? undefined : 'page-enter'}>
+                <LoadBoundary fallback={<PageNotice failed />}>
+                  <Routes location={location}>
+                    <Route path="/" element={
+                      <main aria-label="Página inicial">
+                        <Hero />
+                        <SubjectCards />
+                        <MethodSection />
+                        <ClosingBand />
+                      </main>
+                    } />
+                    <Route path="/quiz/:subject" element={validPath ? <Quiz onOpenChat={openChat} /> : <PageNotice />} />
+                    <Route path="/explore" element={<Explore />} />
+                    <Route path="/simulados" element={<Simulados onOpenChat={openChat} />} />
+                    <Route path="/flashcards" element={<Flashcards />} />
+                    <Route path="/favoritas" element={<Favoritas onOpenChat={openChat} />} />
+                    <Route path="/progresso" element={<Progresso />} />
+                    <Route path="*" element={<PageNotice />} />
+                  </Routes>
+                </LoadBoundary>
               </div>
-            </div>
-          </Suspense>
-          <Footer />
-          <Scratchpad open={scratchpadOpen} onClose={() => setScratchpadOpen(false)} />
-          {chatOpen !== null && (
-            <Suspense fallback={<div role="status" className="fixed bottom-6 right-6 z-[60] glass-strong rounded-xl px-4 py-3">Abrindo tutor…</div>}>
-              <ChatAI open={chatOpen} onClose={() => setChatOpen(false)} context={chatContext} />
             </Suspense>
-          )}
-        </div>
-      </ToastProvider>
-    </ThemeProvider>
+            <Footer />
+            {scratchpadOpen !== null && (
+              <LoadBoundary fallback={scratchpadOpen && <ToolNotice name="o rascunho" onClose={() => setScratchpadOpen(false)} />}>
+                <Suspense fallback={null}>
+                  <Scratchpad open={scratchpadOpen} onClose={() => setScratchpadOpen(false)} />
+                </Suspense>
+              </LoadBoundary>
+            )}
+            {chatOpen !== null && (
+              <LoadBoundary fallback={chatOpen && <ToolNotice name="o tutor" onClose={() => {
+                setChatOpen(false)
+                chatTrigger.current?.focus()
+              }} />}>
+                <Suspense fallback={<div role="status" className="fixed bottom-6 right-6 z-[60] glass-strong rounded-xl px-4 py-3">Abrindo tutor…</div>}>
+                  <ChatAI open={chatOpen} onClose={() => setChatOpen(false)} context={chatContext} returnFocusTo={chatTrigger.current} />
+                </Suspense>
+              </LoadBoundary>
+            )}
+          </div>
+        </ToastProvider>
+      </ThemeProvider>
     </MotionConfig>
   )
 }

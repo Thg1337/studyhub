@@ -1,19 +1,7 @@
-import { stripRenderedExamImages } from './examStorage.js'
-import { restoreQuizDraft, validateQuestion } from './quizValidation.js'
-import { getAll, getDue } from './spaced.js'
-
-export const DRAFT_KEY = 'studyhub_quiz_draft'
-
-export function readQuizDraft() {
-  try {
-    return restoreQuizDraft(JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'))
-  } catch {
-    return null
-  }
-}
-
-export const reviewQuestions = () => getDue().filter(validateQuestion)
-export const missedQuestions = () => getAll().filter((item) => item?.lastResult === false && validateQuestion(item))
+import { fetchEnemPage, normalizeEnemQuestion } from './enemBank.js'
+import { recentQuestions } from './recentEnem.js'
+import { validateQuestion } from './quizValidation.js'
+export { DRAFT_KEY, readQuizDraft, reviewQuestions, missedQuestions } from './studyDraft.js'
 
 const topicsBySubject = {
   Matemática: [
@@ -61,37 +49,29 @@ export const topicsForSubject = (subject) => {
   if (!studySubjects.includes(subject)) return []
   return topicsBySubject[subject].map((topic) => {
     const sources = topic.sources || [{ year: 2023, offset: topic.offset, indices: topic.indices }]
-    return { name: topic.name, subject, sources, count: sources.reduce((total, source) => total + source.indices.length, 0) }
+    const recent = Object.values(recentQuestions).flat().filter((item) => item.subject === subject && item.topic === topic.name)
+    return { name: topic.name, subject, sources, recent, count: recent.length + sources.reduce((total, source) => total + source.indices.length, 0) }
   })
 }
 
-async function loadQuestionGroup(topic, { year, offset, indices }) {
-  const response = await fetch(`https://api.enem.dev/v1/exams/${year}/questions?limit=50&offset=${offset}`)
-  if (!response.ok) throw new Error('Não foi possível buscar as questões do ENEM. Tente novamente.')
-  const { questions } = await response.json()
-  const items = indices.map((index) => {
+async function loadQuestionGroup(topic, { year, offset, indices }, signal) {
+  const { questions } = await fetchEnemPage(year, offset, { signal })
+  return indices.flatMap((index) => {
     // A curadoria usa os números do caderno. O banco tem itens com área divergente.
-    const item = questions?.find((question) => question.index === index && !question.language)
-    if (!Array.isArray(item?.alternatives) || item.alternatives.filter((option) => option.isCorrect === true).length !== 1) return null
-    const files = item.files || []
-    return {
-      id: `sim-${year}-${index}`,
-      year,
-      topic: topic.name,
-      subject: topic.subject,
-      source: 'simulado',
-      q: stripRenderedExamImages([item.context, item.alternativesIntroduction].filter(Boolean).join('\n\n'), files),
-      files,
-      altFiles: item.alternatives.map((option) => option.file),
-      opts: item.alternatives.map((option) => option.text?.trim() || '(imagem)'),
-      correct: item.alternatives.findIndex((option) => option.isCorrect === true)
-    }
+    const item = normalizeEnemQuestion(questions.find((question) => question.index === index && !question.language), year)
+    if (!validateQuestion(item)) return []
+    return [{ ...item, id: `sim-${item.id}`, topic: topic.name, subject: topic.subject, source: 'simulado' }]
   })
-  if (items.some((item) => !validateQuestion(item))) throw new Error('O banco do ENEM não retornou todas as questões deste treino. Tente novamente.')
-  return items
 }
 
-export async function loadTopicQuestions(topic) {
-  const groups = await Promise.all(topic.sources.map((source) => loadQuestionGroup(topic, source)))
-  return groups.flat()
+export async function loadTopicQuestions(topic, { signal } = {}) {
+  const groups = await Promise.allSettled(topic.sources.map((source) => loadQuestionGroup(topic, source, signal)))
+  signal?.throwIfAborted()
+  const items = groups.flatMap((group) => group.status === 'fulfilled' ? group.value : [])
+  const recent = (topic.recent || []).map((item) => ({ ...item, id: `sim-${item.id}`, source: 'simulado' }))
+  if (!items.length && !recent.length) {
+    const failed = groups.find((group) => group.status === 'rejected')
+    throw failed?.reason || new Error('Nenhuma questão deste treino está disponível. Tente outro assunto.')
+  }
+  return [...items, ...recent]
 }

@@ -1,17 +1,33 @@
 import React from 'react'
+import { flushSync } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ClipboardList, BookOpen, Target, Brain, CheckCircle2, XCircle, RotateCcw, Play, Loader2, Globe, Image as ImageIcon, Timer, History, Shuffle, Star, ChevronDown } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowRight, Brain, CheckCircle2, XCircle, RotateCcw, Play, Loader2, Timer, History, Shuffle, Star, ChevronDown } from 'lucide-react'
+import StudyPageHeader from '../components/StudyPageHeader.jsx'
 import { toggleFavorite, isFavorite, updateFavoriteAnswer } from '../lib/favorites.js'
 import { recordResult } from '../lib/spaced.js'
 import { recordStudy, recordAnswer } from '../lib/progress.js'
 import { askAI } from '../lib/ai.js'
-import AIResponse from '../components/AIResponse.jsx'
-import { safeImageUrl } from '../lib/safeUrl.js'
-import { EXAM_HISTORY_KEY, readExamHistory, readExamDraft, saveExamDraft, saveExamTimer, stripRenderedExamImages } from '../lib/examStorage.js'
+import { EXAM_HISTORY_KEY, migrateExamReviewIds, readExamHistory, readExamDraft, saveExamDraft, saveExamTimer } from '../lib/examStorage.js'
+import { areaLabels, examAreas, examFormats, examYears, loadExamYear, officialExamSchedule, officialExamUrl, recentExamYears } from '../lib/enemBank.js'
+import { recentExamFiles, recentQuestions } from '../lib/recentEnem.js'
 import { estimatePerformance } from '../lib/score.js'
+import useModalFocus from '../lib/useModalFocus.js'
+import { QuestionImageDialog, QuestionImageNotice, QuestionOption, QuestionOptionZoom, QuestionSource, QuestionStem } from '../components/QuestionContent.jsx'
+import { buildQuestionContext } from '../lib/questionContext.js'
+import LoadBoundary from '../components/LoadBoundary.jsx'
 
-const API_BASE = 'https://api.enem.dev/v1'
-const TIME_PER_QUESTION = 180
+const AIResponse = React.lazy(() => import('../components/AIResponse.jsx'))
+
+function ExamExplanation({ text }) {
+  const fallback = <p className="whitespace-pre-line text-sm">{text}</p>
+  return <LoadBoundary fallback={fallback}>
+    <React.Suspense fallback={fallback}><AIResponse text={text} /></React.Suspense>
+  </LoadBoundary>
+}
+
+const TIME_PER_QUESTION_MS = 180_000
+const focusConfigHeading = (heading) => { heading?.focus() }
 const MODE_MOTION = {
   initial: { y: 6 },
   animate: { y: 0 },
@@ -19,55 +35,65 @@ const MODE_MOTION = {
   transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
 }
 
-const AREA_LABEL = {
-  'ciencias-humanas': 'Ciências Humanas',
-  'ciencias-natureza': 'Ciências da Natureza',
-  'linguagens': 'Linguagens',
-  'matematica': 'Matemática'
-}
-const DISCIPLINES = ['ciencias-humanas', 'ciencias-natureza', 'linguagens', 'matematica']
-const ALL_YEARS = Array.from({ length: 2023 - 2009 + 1 }, (_, i) => String(2023 - i))
-
-function cacheKey(year) { return `enem_questions_${year}` }
-function readCache(year) {
-  try {
-    const raw = localStorage.getItem(cacheKey(year))
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed) || parsed.length === 0) return null
-    return parsed
-  } catch { return null }
-}
-function writeCache(year, data) {
-  try { localStorage.setItem(cacheKey(year), JSON.stringify(data)) } catch {}
+const subjectsByArea = {
+  Linguagens: 'Português',
+  'Ciências Humanas': 'História',
+  'Ciências da Natureza': 'Biologia',
+  Matemática: 'Matemática'
 }
 
-function shuffle(arr) {
-  const a = [...arr]
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[a[i], a[j]] = [a[j], a[i]]
+function shuffle(items) {
+  const result = [...items]
+  for (let index = result.length - 1; index > 0; index--) {
+    const other = Math.floor(Math.random() * (index + 1))
+    ;[result[index], result[other]] = [result[other], result[index]]
   }
-  return a
+  return result
 }
 
 function writeHistory(entry) {
   try {
     localStorage.setItem(EXAM_HISTORY_KEY, JSON.stringify([entry, ...readExamHistory()].slice(0, 20)))
-  } catch {}
+  } catch { /* o resultado atual segue disponível */ }
+}
+
+function toStudyItem(question, selected) {
+  const { id, year, area, q, opts, files, altFiles, fileAlts, altFileAlts, language, questionNumber, sourceUrl, adapted, explain } = question
+  return {
+    id: 'sim-' + id, year, area, q, opts, files, altFiles, fileAlts, altFileAlts, questionNumber, sourceUrl, adapted, explain,
+    language: language || undefined, correct: question.correctIndex ?? question.correct, source: 'simulado',
+    topic: question.topic || area, subject: question.subject || area, userAnswer: selected
+  }
+}
+
+function StudyOptions({ title, children }) {
+  return <fieldset className="space-y-2">
+    <legend className="block text-sm text-gray-600 dark:text-white/60">{title}</legend>
+    <div className="flex flex-wrap gap-2">{children}</div>
+  </fieldset>
+}
+
+function Choice({ selected, onClick, children }) {
+  return <button type="button" aria-pressed={selected} onClick={onClick}
+    className={'px-4 py-2 rounded-xl text-sm font-medium transition-colors ' +
+      (selected ? 'bg-neon-cyan/20 border border-neon-cyan/60' : 'glass hover:bg-white/10')}>
+    {children}
+  </button>
 }
 
 export default function Simulados({ onOpenChat }) {
   const [draft] = React.useState(readExamDraft)
   const [mode, setMode] = React.useState(draft ? 'exam' : 'intro')
   const [guideOpen, setGuideOpen] = React.useState(false)
-  const [language, setLanguage] = React.useState('ingles')
+  const [language, setLanguage] = React.useState(draft?.language ?? 'ingles')
   const [mixYears, setMixYears] = React.useState(true)
   const [selectedYear, setSelectedYear] = React.useState('2023')
-  const [realExamMode, setRealExamMode] = React.useState(draft?.realExamMode ?? false)
-  const [totalTimeLeft, setTotalTimeLeft] = React.useState(330 * 60)
+  const [format, setFormat] = React.useState(Object.hasOwn(examFormats, draft?.format) ? draft.format : draft?.realExamMode ? 'combined' : 'custom')
+  const examFormat = examFormats[format]
+  const realExamMode = Boolean(examFormat.seconds)
+  const [totalTimeLeft, setTotalTimeLeft] = React.useState(() => draft?.deadline ? Math.max(0, Math.ceil((draft.deadline - Date.now()) / 1000)) : 0)
   const [showOnlyWrong, setShowOnlyWrong] = React.useState(false)
-  const [selectedDisciplines, setSelectedDisciplines] = React.useState(draft?.selectedDisciplines ?? [...DISCIPLINES])
+  const [selectedDisciplines, setSelectedDisciplines] = React.useState(draft?.selectedDisciplines ?? [...examAreas])
   const [quantity, setQuantity] = React.useState(20)
   const [shuffleOn, setShuffleOn] = React.useState(true)
   const [timerOn, setTimerOn] = React.useState(draft?.timerOn ?? true)
@@ -77,66 +103,142 @@ export default function Simulados({ onOpenChat }) {
   const [result, setResult] = React.useState(null)
   const [error, setError] = React.useState('')
   const [loadingMsg, setLoadingMsg] = React.useState('')
-  const [timeLeft, setTimeLeft] = React.useState(draft?.timeLeft ?? TIME_PER_QUESTION)
-  const [timerActive, setTimerActive] = React.useState(draft?.timerActive ?? false)
+  const [millisecondsByQuestion, setMillisecondsByQuestion] = React.useState(draft?.millisecondsByQuestion ?? {})
   const [history, setHistory] = React.useState(readExamHistory)
   const [yearsUsed, setYearsUsed] = React.useState(draft?.yearsUsed ?? [])
   const [deadline, setDeadline] = React.useState(draft?.deadline ?? null)
   const [explanations, setExplanations] = React.useState({})
   const [explaining, setExplaining] = React.useState({})
-  const [examStartedAt, setExamStartedAt] = React.useState(draft?.examStartedAt ?? null)
+  const [finishPrompt, setFinishPrompt] = React.useState(false)
+  const [openReviews, setOpenReviews] = React.useState({})
+  const [printing, setPrinting] = React.useState(false)
+  const [loadingWarning, setLoadingWarning] = React.useState(draft?.loadingWarning ?? '')
+  const [openImage, setOpenImage] = React.useState(null)
+  const loadController = React.useRef(null)
+  const confirmDialog = React.useRef(null)
+  const cancelFinish = React.useRef(null)
+  const skipped = React.useRef(new Set(Object.entries(draft?.millisecondsByQuestion || {}).filter(([, value]) => value === 0).map(([id]) => id)))
+  const timerStore = React.useRef(millisecondsByQuestion)
+  const activeTimer = React.useRef(null)
+  const activeVisit = React.useRef(null)
+  const durationByQuestion = React.useRef(draft?.durationByQuestion || {})
   const finishing = React.useRef(false)
   const [, refreshFavorite] = React.useState(0)
+  const q = questions[current]
+  const currentId = q?.id
+  const timeLeft = Math.ceil((millisecondsByQuestion[currentId] ?? TIME_PER_QUESTION_MS) / 1000)
+  const timerActive = !realExamMode && timerOn
+  const expired = timerActive && timeLeft === 0
+  const unanswered = questions.filter((item) => answers[item.id] === undefined).length
+  const areas = examFormat.areas || selectedDisciplines
+  const selectedRecent = !mixYears && recentExamYears.includes(selectedYear)
+
+  useModalFocus(finishPrompt, confirmDialog, cancelFinish, () => setFinishPrompt(false))
+  React.useEffect(() => () => loadController.current?.abort(), [])
+  React.useEffect(() => {
+    if (mode !== 'result') return
+    const prepare = () => flushSync(() => setPrinting(true))
+    const cleanup = () => setPrinting(false)
+    window.addEventListener('beforeprint', prepare)
+    window.addEventListener('afterprint', cleanup)
+    return () => {
+      window.removeEventListener('beforeprint', prepare)
+      window.removeEventListener('afterprint', cleanup)
+    }
+  }, [mode])
 
   const explainError = async (item) => {
-    setExplaining((prev) => ({ ...prev, [item.id]: true }))
+    setExplaining((previous) => ({ ...previous, [item.id]: true }))
     try {
-      const selected = answers[item.id]
       const text = await askAI([
-        { role: 'system', content: 'Tutor ENEM: explique por que a resposta escolhida está errada e por que o gabarito informado está certo. Se faltar informação no enunciado ou imagem, informe a limitação. Não altere o gabarito fornecido. Organize em passos curtos com Markdown simples. Coloque fórmulas entre $...$ ou $$...$$ e confira as contas.' },
-        { role: 'user', content: `Enunciado: ${item.q}\nAlternativas: ${item.opts.map((o, i) => `${String.fromCharCode(65 + i)}) ${o}`).join(' | ')}\nResposta do aluno: ${selected === undefined ? 'em branco' : `${String.fromCharCode(65 + selected)}) ${item.opts[selected]}`}\nGabarito: ${String.fromCharCode(65 + item.correctIndex)}) ${item.opts[item.correctIndex]}` }
+        { role: 'system', content: 'Você é um tutor do ENEM. Explique o raciocínio e o gabarito. Quando faltar uma imagem ou dado, diga o que não pode verificar. Use passos curtos em português.' },
+        { role: 'user', content: buildQuestionContext(item, answers[item.id], { reveal: true }) }
       ], { max_tokens: 800 })
-      setExplanations((prev) => ({ ...prev, [item.id]: text }))
-    } catch (e) { setExplanations((prev) => ({ ...prev, [item.id]: `IA indisponível: ${e.message}` })) }
-    finally { setExplaining((prev) => ({ ...prev, [item.id]: false })) }
+      setExplanations((previous) => ({ ...previous, [item.id]: text }))
+    } catch (error) {
+      setExplanations((previous) => ({ ...previous, [item.id]: error.message }))
+    } finally {
+      setExplaining((previous) => ({ ...previous, [item.id]: false }))
+    }
   }
 
-  const toggleDiscipline = (d) => {
-    setSelectedDisciplines((prev) =>
-      prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]
-    )
-  }
+  const stopVisit = React.useCallback(() => {
+    if (!activeVisit.current) return
+    const { id, startedAt } = activeVisit.current
+    durationByQuestion.current[id] = (durationByQuestion.current[id] || 0) + Math.max(0, Date.now() - startedAt)
+    activeVisit.current = null
+  }, [])
 
-  // Timer por questão
+  React.useEffect(() => {
+    if (mode !== 'exam' || !currentId) return
+    const updateVisit = () => {
+      if (document.hidden || !document.hasFocus()) stopVisit()
+      else if (!activeVisit.current) activeVisit.current = { id: currentId, startedAt: Date.now() }
+    }
+    const persistVisit = () => {
+      stopVisit()
+      const saved = readExamDraft()
+      if (saved) saveExamDraft({ ...saved, durationByQuestion: durationByQuestion.current })
+    }
+    updateVisit()
+    window.addEventListener('pageshow', updateVisit)
+    window.addEventListener('focus', updateVisit)
+    window.addEventListener('blur', stopVisit)
+    window.addEventListener('pagehide', persistVisit)
+    document.addEventListener('visibilitychange', updateVisit)
+    return () => {
+      persistVisit()
+      window.removeEventListener('pageshow', updateVisit)
+      window.removeEventListener('focus', updateVisit)
+      window.removeEventListener('blur', stopVisit)
+      window.removeEventListener('pagehide', persistVisit)
+      document.removeEventListener('visibilitychange', updateVisit)
+    }
+  }, [mode, currentId, stopVisit])
+
+  const syncTimer = React.useCallback(() => {
+    if (!activeTimer.current) return
+    const { id, startedAt } = activeTimer.current
+    const now = Date.now()
+    activeTimer.current.startedAt = now
+    const remaining = Math.max(0, (timerStore.current[id] ?? TIME_PER_QUESTION_MS) - Math.max(0, now - startedAt))
+    timerStore.current = { ...timerStore.current, [id]: remaining }
+    setMillisecondsByQuestion(timerStore.current)
+    saveExamTimer(timerStore.current)
+  }, [])
+
   function goToQuestion(index) {
-    if (index === current) return
-    setTimeLeft(TIME_PER_QUESTION)
+    if (index < 0 || index >= questions.length || index === current) return
+    syncTimer()
     setCurrent(index)
   }
 
   React.useEffect(() => {
     if (mode === 'exam') saveExamDraft({
-      questions, answers, current, timerActive, timerOn, realExamMode,
-      deadline, examStartedAt, yearsUsed, selectedDisciplines
+      questions, answers, current, timerOn, format, language, deadline, yearsUsed, selectedDisciplines,
+      loadingWarning, durationByQuestion: durationByQuestion.current
     })
-  }, [mode, questions, answers, current, timerActive, timerOn, realExamMode,
-    deadline, examStartedAt, yearsUsed, selectedDisciplines])
-  React.useEffect(() => {
-    if (mode === 'exam' && !realExamMode) saveExamTimer(timeLeft)
-  }, [mode, realExamMode, timeLeft])
+  }, [mode, questions, answers, current, timerOn, format, language, deadline, yearsUsed, selectedDisciplines, loadingWarning])
 
   React.useEffect(() => {
-    if (mode !== 'exam' || realExamMode || !timerActive || !timerOn) return
-    if (timeLeft <= 0) {
-      if (current < questions.length - 1) goToQuestion(current + 1)
-      else finishRef.current()
-      return
+    if (mode !== 'exam' || !timerActive || !currentId || expired) return
+    activeTimer.current = { id: currentId, startedAt: Date.now() }
+    const interval = setInterval(syncTimer, 1000)
+    window.addEventListener('pagehide', syncTimer)
+    return () => {
+      activeTimer.current = null
+      clearInterval(interval)
+      window.removeEventListener('pagehide', syncTimer)
     }
-    const id = setTimeout(() => setTimeLeft((t) => t - 1), 1000)
-    return () => clearTimeout(id)
-  }, [mode, realExamMode, timerActive, timerOn, timeLeft, current, questions.length])
+  }, [mode, timerActive, currentId, expired, syncTimer])
 
-  // Timer total para modo prova real
+  React.useEffect(() => {
+    if (mode !== 'exam' || !expired || skipped.current.has(currentId)) return
+    skipped.current.add(currentId)
+    const next = questions.findIndex((item, index) => index > current && millisecondsByQuestion[item.id] !== 0)
+    if (next !== -1) setCurrent(next)
+  }, [mode, expired, currentId, questions, current, millisecondsByQuestion])
+
   React.useEffect(() => {
     if (mode !== 'exam' || !realExamMode || !deadline) return
     const tick = () => {
@@ -145,175 +247,158 @@ export default function Simulados({ onOpenChat }) {
       if (!remaining) finishRef.current()
     }
     tick()
-    const id = setInterval(tick, 1000)
-    return () => clearInterval(id)
+    const interval = setInterval(tick, 1000)
+    return () => clearInterval(interval)
   }, [mode, realExamMode, deadline])
 
   const fetchExam = async () => {
-    if (!realExamMode && selectedDisciplines.length === 0) {
-      setError('Selecione ao menos uma disciplina.')
+    if (!areas.length) {
+      setError('Selecione ao menos uma área.')
       return
     }
+    loadController.current?.abort()
+    const controller = new AbortController()
+    loadController.current = controller
     setError('')
+    setLoadingWarning('')
     setMode('loading')
-    setLoadingMsg('Buscando questões de vários anos do ENEM...')
+    setLoadingMsg('Buscando questões do ENEM…')
+
     try {
-      // No modo real, complementa anos até haver 45 itens válidos por área.
-      const shuffledYears = realExamMode
-        ? (mixYears ? shuffle(ALL_YEARS) : [selectedYear, ...ALL_YEARS.filter((y) => y !== selectedYear)])
-        : (mixYears ? shuffle(ALL_YEARS).slice(0, 2) : [selectedYear])
-      const loadedYears = []
-      let all = []
-      for (const y of shuffledYears) {
-        setLoadingMsg(`Buscando questões do ENEM ${y} (${loadedYears.length + 1}/${shuffledYears.length})...`)
-        let cached = readCache(y)
-        if (!cached) {
-          cached = []
-          let offset = 0
-          const limit = 50
-          while (true) {
-            const url = `${API_BASE}/exams/${y}/questions?limit=${limit}&offset=${offset}`
-            let res = null
-            for (let attempt = 0; attempt < 5; attempt++) {
-              res = await fetch(url)
-              if (res.status === 429) {
-                await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)))
-                continue
-              }
-              break
-            }
-            if (res?.status === 429) throw new Error('O banco de questões atingiu o limite de consultas. Aguarde alguns minutos e tente novamente.')
-            if (!res || !res.ok) throw new Error(`Não foi possível buscar as questões de ${y}. Tente novamente mais tarde.`)
-            const data = await res.json()
-            cached = cached.concat(data.questions || [])
-            if (!data.metadata?.hasMore) break
-            offset += limit
-            await new Promise((r) => setTimeout(r, 250))
-          }
-          writeCache(y, cached)
+      const sourceYears = mixYears
+        ? shuffle(examYears)
+        : [selectedYear, ...examYears.filter((year) => year !== selectedYear)]
+      const selectedByYear = []
+      const unavailable = []
+      const matchesAreas = (item) => areas.includes(item.discipline)
+      const complete = () => areas.every((area) => selectedByYear.flat().filter((item) => item.discipline === area).length >= 45)
+      const available = () => selectedByYear.reduce((sum, items) => sum + items.length, 0)
+      const goal = Math.max(1, Math.floor(quantity || 20))
+      let lastFailure
+      for (const year of sourceYears) {
+        setLoadingMsg('Buscando questões do ENEM ' + year + '…')
+        try {
+          const items = recentExamYears.includes(year) ? recentQuestions[year] ?? [] : await loadExamYear(year, language, controller.signal)
+          const eligible = items.filter(matchesAreas)
+          if (eligible.length) selectedByYear.push(eligible)
+        } catch (failure) {
+          controller.signal.throwIfAborted()
+          unavailable.push(year)
+          lastFailure = failure
+          if (!mixYears && !realExamMode) throw failure
+          if (failure.code === 'ENEM_RATE_LIMIT' || unavailable.length >= 3) break
         }
-        all = all.concat(cached)
-        loadedYears.push(y)
-        if (realExamMode) {
-          const eligible = all.filter((q) => Array.isArray(q.alternatives) && q.alternatives.length === 5 &&
-            q.alternatives.filter((a) => a.isCorrect).length === 1 &&
-            (q.discipline !== 'linguagens' || q.language === null || q.language === language))
-          if (DISCIPLINES.every((d) => new Set(eligible.filter((q) => q.discipline === d).map((q) => `${q.year}-${q.index}`)).size >= 45)) break
-        }
-        await new Promise((r) => setTimeout(r, 400))
-      }
-      setYearsUsed(loadedYears)
-
-      // Filtra por idioma das questões de Linguagens
-      let filtered = all.filter((q) => {
-        if (!Array.isArray(q.alternatives) || q.alternatives.length !== 5 || q.alternatives.filter((a) => a.isCorrect).length !== 1) return false
-        if (q.discipline !== 'linguagens') return true
-        if (q.language === null) return true
-        return q.language === language
-      })
-
-      // Filtra por disciplinas selecionadas
-      filtered = filtered.filter((q) => realExamMode || selectedDisciplines.includes(q.discipline))
-
-      if (filtered.length === 0) throw new Error('Nenhuma questão encontrada para os filtros selecionados.')
-
-      if (shuffleOn) filtered = shuffle(filtered)
-
-      if (realExamMode) {
-        const byArea = DISCIPLINES.map((discipline) => {
-          const unique = new Map()
-          filtered.filter((q) => q.discipline === discipline).forEach((q) => unique.set(`${q.year}-${q.index}`, q))
-          return (shuffleOn ? shuffle([...unique.values()]) : [...unique.values()]).slice(0, 45)
-        })
-        if (byArea.some((area) => area.length !== 45)) throw new Error('Não foi possível completar 180 questões válidas. Tente novamente mais tarde.')
-        filtered = byArea.flat()
-        if (shuffleOn) filtered = shuffle(filtered)
-      } else {
-        filtered = filtered.slice(0, Math.min(Math.max(1, quantity), filtered.length))
+        if (!mixYears && (!realExamMode || complete())) break
+        if (mixYears && selectedByYear.length >= 2 && (realExamMode ? complete() : available() >= goal || selectedByYear.length >= 3)) break
       }
 
-      const mapped = filtered.map((q) => {
-        const correctIdx = q.alternatives.findIndex((a) => a.isCorrect)
-        const opts = q.alternatives.map((a) => a.text || '(imagem)')
-        const stem = stripRenderedExamImages([q.context, q.alternativesIntroduction].filter(Boolean).join('\n\n'), q.files)
-        return {
-          id: `${q.year}-${q.index}`,
-          year: q.year,
-          discipline: q.discipline,
-          area: AREA_LABEL[q.discipline] || q.discipline,
-          subject: q.discipline,
-          language: q.language,
-          title: q.title,
-          q: stem,
-          files: q.files || [],
-          altFiles: q.alternatives.map((a) => a.file),
-          opts,
-          correct: correctIdx
-        }
-      })
+      controller.signal.throwIfAborted()
+      if (mixYears && !realExamMode && (!available() || (areas.includes('matematica') && quantity !== 9999))) {
+        const recent = recentExamYears.flatMap((year) => recentQuestions[year]).filter(matchesAreas)
+        if (recent.length) selectedByYear.push(recent)
+      }
 
-      setQuestions(mapped)
+      if (!available()) throw lastFailure || new Error(selectedRecent ? 'A seleção desta edição ainda não contém itens das áreas escolhidas.' : 'Nenhuma questão encontrada para esses filtros.')
+      if (realExamMode && !complete()) throw lastFailure || new Error('O banco não tem 45 questões válidas para todas as áreas deste formato.')
+      const orderItems = (groups) => {
+        const arranged = shuffleOn ? groups.map(shuffle) : groups
+        if (!mixYears) return arranged.flat()
+        const mixed = []
+        const max = Math.max(...arranged.map((group) => group.length))
+        for (let index = 0; index < max; index++) {
+          for (const group of arranged) if (group[index]) mixed.push(group[index])
+        }
+        return mixed
+      }
+      const candidates = realExamMode
+        ? areas.flatMap((area) => orderItems(selectedByYear.map((items) => items.filter((item) => item.discipline === area))).slice(0, 45))
+        : orderItems(selectedByYear).slice(0, goal)
+      const years = [...new Set(candidates.map((item) => String(item.year)))]
+      const warnings = []
+      if (unavailable.length) warnings.push('Alguns anos estavam indisponíveis.')
+      if (!mixYears && years.some((year) => year !== selectedYear)) warnings.push('Outros anos completaram as áreas do simulado.')
+      if (!mixYears && !selectedRecent && areas.includes('linguagens') && !selectedByYear.flat().some((item) => item.language === language)) {
+        warnings.push('O banco não tem questões de ' + (language === 'ingles' ? 'inglês' : 'espanhol') + ' nesta edição.')
+      }
+      if (candidates.some((item) => item.adapted)) warnings.push('Este simulado inclui questões adaptadas dos cadernos oficiais.')
+      if (!realExamMode && quantity !== 9999 && candidates.length < goal) warnings.push('Foram encontradas ' + candidates.length + ' questões para estes filtros.')
+      setLoadingWarning(warnings.join(' '))
+      migrateExamReviewIds(candidates)
+      setYearsUsed(years)
+      setQuestions(candidates)
       setAnswers({})
       setCurrent(0)
-      setTimeLeft(TIME_PER_QUESTION)
+      timerStore.current = {}
+      setMillisecondsByQuestion({})
+      saveExamTimer({})
+      skipped.current.clear()
+      durationByQuestion.current = {}
       finishing.current = false
       setResult(null)
+      setShowOnlyWrong(false)
+      setOpenReviews({})
       setExplanations({})
-      setTimerActive(!realExamMode && timerOn)
-      setTotalTimeLeft(330 * 60)
-      setDeadline(realExamMode ? Date.now() + 330 * 60 * 1000 : null)
-      setExamStartedAt(Date.now())
+      setExplaining({})
+      setTotalTimeLeft(examFormat.seconds || 0)
+      setDeadline(realExamMode ? Date.now() + examFormat.seconds * 1000 : null)
       setMode('exam')
-    } catch (e) {
-      setError(e instanceof TypeError ? 'Falha de conexão ao buscar questões. Confira sua internet e tente novamente.' : e.message || 'Erro ao carregar a prova.')
+    } catch (error) {
+      if (controller.signal.aborted) return
+      setError(error.message || 'Erro ao carregar a prova.')
       setMode('config')
+    } finally {
+      if (loadController.current === controller) loadController.current = null
     }
   }
 
-  const handleAnswer = (qid, idx) => {
-    setAnswers((prev) => ({ ...prev, [qid]: idx }))
-    updateFavoriteAnswer(`sim-${qid}`, idx)
+  const handleAnswer = (id, index) => {
+    syncTimer()
+    if (timerActive && timerStore.current[id] === 0) return
+    setAnswers((previous) => ({ ...previous, [id]: index }))
+    updateFavoriteAnswer('sim-' + id, index)
   }
 
   const finish = React.useCallback(() => {
     if (finishing.current) return
     finishing.current = true
+    stopVisit()
     saveExamDraft(null)
-    setTimerActive(false)
     setDeadline(null)
-    const responses = questions.map((q) => ({
-      ...q,
-      correctIndex: q.correct,
-      correct: answers[q.id] === q.correct
+    setFinishPrompt(false)
+    const responses = questions.map((question) => ({
+      ...question, source: 'simulado', correctIndex: question.correct, correct: answers[question.id] === question.correct
     }))
     const overall = estimatePerformance(responses)
-    const areaNames = [...new Set(questions.map((q) => q.area))]
-    const areas = {}
-    for (const area of areaNames) {
-      areas[area] = estimatePerformance(responses.filter((r) => r.area === area))
+    const areaResults = Object.fromEntries([...new Set(questions.map((question) => question.area))]
+      .map((area) => [area, estimatePerformance(responses.filter((item) => item.area === area))]))
+    for (const item of responses) {
+      if (answers[item.id] === undefined) continue
+      recordResult(toStudyItem(item, answers[item.id]), item.correct)
+      recordAnswer({ subject: item.area, correct: item.correct, source: 'simulado', durationMs: durationByQuestion.current[item.id] || 0 })
     }
-    const correctCount = responses.filter((r) => r.correct).length
-    responses.forEach((r) => {
-      if (answers[r.id] !== undefined) {
-        recordResult({ id: `sim-${r.id}`, topic: r.area, q: r.q, opts: r.opts, correct: r.correctIndex, files: r.files, altFiles: r.altFiles, source: 'simulado' }, r.correct)
-        recordAnswer({ subject: r.area, correct: r.correct, source: 'simulado', durationMs: examStartedAt ? (Date.now() - examStartedAt) / Math.max(1, Object.keys(answers).length) : 0 })
-      }
-    })
-    recordStudy(Object.keys(answers).length)
-    const entry = {
+    const answered = responses.length - unanswered
+    if (answered) recordStudy(answered)
+    writeHistory({
       date: new Date().toLocaleString('pt-BR'),
       year: yearsUsed.join(', '),
       overall: overall.score,
       method: 'performance-v2',
-      correctCount,
+      correctCount: overall.correct,
       total: responses.length,
-      disciplines: realExamMode ? DISCIPLINES : selectedDisciplines
-    }
-    writeHistory(entry)
+      disciplines: examFormats[format].areas || selectedDisciplines
+    })
     setHistory(readExamHistory())
-    setResult({ overall, areas, correctCount, total: responses.length, responses })
+    setResult({ overall, areas: areaResults, correctCount: overall.correct, total: responses.length, responses, unanswered })
     setMode('result')
-  }, [questions, answers, yearsUsed, selectedDisciplines, realExamMode, examStartedAt])
+  }, [questions, answers, yearsUsed, selectedDisciplines, format, stopVisit, unanswered])
+
+  const finishRef = React.useRef(finish)
+  React.useLayoutEffect(() => { finishRef.current = finish }, [finish])
+
+  const requestFinish = () => {
+    if (unanswered) setFinishPrompt(true)
+    else finish()
+  }
 
   const reset = () => {
     saveExamDraft(null)
@@ -322,44 +407,64 @@ export default function Simulados({ onOpenChat }) {
     setCurrent(0)
     setResult(null)
     setExplanations({})
-    setTimerActive(false)
     setDeadline(null)
     setMode('intro')
   }
 
-  const finishRef = React.useRef(finish)
-  React.useEffect(() => { finishRef.current = finish }, [finish])
-
-  const q = questions[current]
-  const formatTime = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+  const weakestArea = Object.entries(result?.areas || {}).sort(([, a], [, b]) => a.correct / a.total - b.correct / b.total)[0]?.[0]
+  const formatTime = (seconds, showHours = false) => [
+    ...(showHours ? [Math.floor(seconds / 3600)] : []),
+    String(Math.floor(seconds / 60) % (showHours ? 60 : Infinity)).padStart(2, '0'),
+    String(seconds % 60).padStart(2, '0')
+  ].join(':')
 
   return (
-    <div className="pt-28 pb-24 max-w-6xl mx-auto px-6">
-      <motion.div initial={false} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="mb-10">
-        <div className="inline-flex items-center gap-2 glass rounded-full px-3 py-1 text-xs text-gray-600 dark:text-white/70 mb-4">
-          <ClipboardList className="w-3 h-3 text-neon-cyan" /> Simulados ENEM
-        </div>
-        <h1 className="font-display text-4xl md:text-5xl font-bold tracking-tight">
-          Simulados com <span className="text-gradient">análise de desempenho</span>
-        </h1>
-        <p className="text-gray-600 dark:text-white/60 mt-3 max-w-2xl">
-          Questões reais do ENEM (2009–2023), com índice diagnóstico por área e faixa de incerteza. Não é previsão da nota oficial.
-        </p>
-      </motion.div>
+    <main className="mx-auto max-w-6xl px-4 pb-24 pt-28 sm:px-6">
+      <StudyPageHeader description="Treine com questões oficiais e acompanhe seus acertos por área.">
+        Simulados do <span className="text-gradient">ENEM</span>
+      </StudyPageHeader>
 
       <AnimatePresence mode="wait">
         {mode === 'intro' && (
           <motion.div key="intro" {...MODE_MOTION} className="space-y-8">
-            <div className="glass rounded-3xl p-6 sm:p-8">
-              <h2 className="font-display text-2xl font-bold mb-2">Iniciar simulado</h2>
-              <p className="text-gray-600 dark:text-white/60 text-sm mb-6">As questões são sorteadas de vários anos (2009–2023) e misturadas, com filtros por disciplina, idioma e quantidade.</p>
-              <button
-                onClick={() => setMode('config')}
-                className="btn btn-primary"
-              >
-                <Play className="w-4 h-4" /> Escolher prova
-              </button>
-            </div>
+            <section aria-labelledby="simulado-formatos">
+              <h2 id="simulado-formatos" className="mb-3 font-display text-xl font-bold">Escolha o formato</h2>
+              <div className="grid gap-3 md:grid-cols-3">
+                {[
+                  ['first', 'Linguagens e Ciências Humanas'],
+                  ['second', 'Matemática e Ciências da Natureza'],
+                  ['custom', 'Escolha áreas e quantidade']
+                ].map(([key, details]) => (
+                  <button key={key} type="button" onClick={() => { setFormat(key); setMode('config') }}
+                    className="study-card study-card-action hover-card flex w-full items-center justify-between gap-3 text-left">
+                    <span className="min-w-0">
+                      <span className="block font-display text-lg font-bold">{examFormats[key].label}</span>
+                      <span className="mt-1 block text-sm text-muted">{details}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2 text-sm font-semibold text-accent">
+                      {examFormats[key].duration || 'Tempo flexível'} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section className="study-card" aria-labelledby="enem-edicoes">
+              <h2 id="enem-edicoes" className="font-display text-xl font-bold">Provas recentes do Inep</h2>
+              <p className="mt-2 text-sm text-muted">Use os cadernos completos para consultar questões, propostas de redação e gabaritos. O simulado também inclui uma seleção adaptada de Matemática dessas edições.</p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                {recentExamYears.map((year) => <div key={year} className="space-y-2 rounded-xl border border-line p-4">
+                  <a className="inline-block font-bold text-accent underline" href={officialExamUrl(year)} target="_blank" rel="noreferrer">ENEM {year}</a>
+                  {[1, 2].map((day) => {
+                    const files = recentExamFiles(year, day)
+                    return <div className="flex flex-wrap gap-x-3 text-sm" key={day}>
+                      <a className="underline" href={files.exam} target="_blank" rel="noreferrer" aria-label={day + 'º dia, caderno do ENEM ' + year}>{day}º dia</a>
+                      <a className="underline" href={files.answers} target="_blank" rel="noreferrer" aria-label={'Gabarito do ' + day + 'º dia do ENEM ' + year}>Gabarito</a>
+                    </div>
+                  })}
+                </div>)}
+              </div>
+            </section>
 
             <div className="glass rounded-3xl p-6 sm:p-8">
               <button
@@ -406,7 +511,7 @@ export default function Simulados({ onOpenChat }) {
 
             {history.some((entry) => entry.method === 'performance-v2') && (
               <div className="glass rounded-3xl p-8">
-                <h2 className="font-display text-xl font-bold mb-4">Evolução das notas</h2>
+                <h2 className="font-display text-xl font-bold mb-4">Evolução do índice</h2>
               <div className="flex items-end gap-2 h-32">
                   {history.filter((h) => h.method === 'performance-v2').slice(0, 10).reverse().map((h, i) => (
                     <div key={i} className="flex-1 flex flex-col items-center gap-1">
@@ -434,7 +539,7 @@ export default function Simulados({ onOpenChat }) {
                     <div key={i} className="flex items-center justify-between p-3 rounded-xl bg-white/5 text-sm">
                       <div>
                         <div className="font-medium">{h.year} · {h.total} questões</div>
-                        <div className="text-xs text-gray-500 dark:text-white/50">{h.date} · {h.disciplines.join(', ')}</div>
+                        <div className="text-xs text-gray-500 dark:text-white/50">{h.date} · {h.disciplines.map((area) => areaLabels[area] || area).join(', ')}</div>
                       </div>
                       <div className="font-display font-bold text-neon-cyan">{h.overall} {h.method !== 'performance-v2' && <span className="text-xs font-normal">método anterior</span>}</div>
                     </div>
@@ -446,135 +551,84 @@ export default function Simulados({ onOpenChat }) {
         )}
 
         {mode === 'config' && (
-          <motion.div key="config" {...MODE_MOTION} className="glass rounded-3xl p-8 space-y-6">
-            <h2 className="font-display text-2xl font-bold">Configurar simulado</h2>
+          <motion.div key="config" {...MODE_MOTION} className="study-card space-y-6">
+            <h2 tabIndex={-1} ref={focusConfigHeading} className="font-display text-2xl font-bold">Configurar simulado</h2>
 
-            <div>
-              <label className="block text-sm text-gray-600 dark:text-white/60 mb-2">Idioma (questões de Linguagens)</label>
-              <div className="flex gap-3">
-                {['ingles', 'espanhol'].map((lang) => (
-                  <button
-                    key={lang}
-                    onClick={() => setLanguage(lang)}
-                    className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
-                      language === lang ? 'bg-neon-cyan/20 border border-neon-cyan/60' : 'glass hover:bg-white/10'
-                    }`}
-                  >
-                    {lang === 'ingles' ? 'Inglês' : 'Espanhol'}
-                  </button>
+            <StudyOptions title="Formato">
+              {Object.entries(examFormats).map(([key, item]) => (
+                <Choice key={key} selected={key === format} onClick={() => setFormat(key)}>
+                  {item.label}{item.duration ? ' · ' + item.duration : ''}
+                </Choice>
+              ))}
+            </StudyOptions>
+            {realExamMode && <div className="space-y-2 text-sm text-muted">
+              <p>{examFormat.areas.map((area) => areaLabels[area]).join(' e ')}. As 45 questões por área seguem a distribuição atual, com correção no fim. Se necessário, o banco completa a seleção com outros anos.</p>
+              {format !== 'second' && <p>A redação não é aplicada nem corrigida aqui. Se quiser praticá-la, reserve parte do tempo do primeiro dia e use a proposta do caderno oficial.</p>}
+              {format === 'combined' && <p>O formato de 180 questões reúne os dois dias em uma sessão contínua. No ENEM, a aplicação é dividida em dois dias.</p>}
+              <a href={officialExamSchedule} target="_blank" rel="noreferrer" className="underline">Como o Inep organiza os dois dias</a>
+            </div>}
+
+            {areas.includes('linguagens') && <StudyOptions title="Língua estrangeira">
+              <Choice selected={language === 'ingles'} onClick={() => setLanguage('ingles')}>Inglês</Choice>
+              <Choice selected={language === 'espanhol'} onClick={() => setLanguage('espanhol')}>Espanhol</Choice>
+            </StudyOptions>}
+
+            <StudyOptions title="Ano das questões">
+              <Choice selected={mixYears} onClick={() => setMixYears(!mixYears)}>
+                <Shuffle className="w-4 h-4 inline mr-1" /> Misturar anos
+              </Choice>
+              {!mixYears && <select aria-label="Ano do ENEM" value={selectedYear} onChange={(event) => setSelectedYear(event.target.value)}
+                className="glass rounded-xl px-4 py-2 bg-transparent">
+                <optgroup label="Seleções de edições recentes">
+                  {recentExamYears.map((year) => <option key={year} value={year}>{year} · seleção</option>)}
+                </optgroup>
+                <optgroup label="Banco ENEM.dev">
+                  {examYears.map((year) => <option key={year} value={year}>{year}</option>)}
+                </optgroup>
+              </select>}
+            </StudyOptions>
+            {mixYears && !realExamMode && <p className="text-sm text-muted">A seleção varia a cada simulado e pode combinar até três edições do banco com itens recentes adaptados.</p>}
+            {selectedRecent && <p className="text-sm text-muted">
+              A edição recente oferece uma seleção de questões adaptadas de Matemática.{' '}
+              <a href={officialExamUrl(selectedYear)} target="_blank" rel="noreferrer" className="underline">Ver cadernos completos e gabaritos do Inep</a>
+            </p>}
+
+            {!realExamMode && <>
+              <StudyOptions title="Áreas">
+                {examAreas.map((area) => (
+                  <Choice key={area} selected={selectedDisciplines.includes(area)}
+                    onClick={() => setSelectedDisciplines((previous) => previous.includes(area)
+                      ? previous.filter((value) => value !== area) : [...previous, area])}>
+                    {areaLabels[area]}
+                  </Choice>
                 ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm text-gray-600 dark:text-white/60 mb-2">Anos das questões</label>
-              <div className="flex items-center gap-3 flex-wrap">
-                <button
-                  onClick={() => setMixYears((s) => !s)}
-                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
-                    mixYears ? 'bg-neon-violet/20 border border-neon-violet/60' : 'glass hover:bg-white/10 dark:hover:bg-white/10'
-                  }`}
-                >
-                  <Shuffle className="w-4 h-4" /> Misturar anos: {mixYears ? 'Sim' : 'Não'}
-                </button>
-                {!mixYears && (
-                  <select
-                    value={selectedYear}
-                    onChange={(e) => setSelectedYear(e.target.value)}
-                    className="glass rounded-xl px-4 py-3 bg-transparent outline-none"
-                  >
-                    {ALL_YEARS.map((y) => <option key={y} value={y} className="bg-ink-900 dark:bg-ink-900">{y}</option>)}
-                  </select>
-                )}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm text-gray-600 dark:text-white/60 mb-2">Disciplinas</label>
-              <div className="grid sm:grid-cols-2 gap-2">
-                {DISCIPLINES.map((d) => (
-                  <button
-                    key={d}
-                    onClick={() => toggleDiscipline(d)}
-                    className={`px-4 py-2 rounded-xl text-sm font-medium text-left transition-colors ${
-                      selectedDisciplines.includes(d) ? 'bg-neon-cyan/20 border border-neon-cyan/60' : 'glass hover:bg-white/10'
-                    }`}
-                  >
-                    {AREA_LABEL[d]}
-                  </button>
+              </StudyOptions>
+              <StudyOptions title="Quantidade de questões">
+                <input aria-label="Quantidade desejada de questões" type="number" min={1} max={9999} value={quantity === 9999 ? '' : quantity}
+                  placeholder={quantity === 9999 ? 'Todas' : '20'}
+                  onChange={(event) => setQuantity(event.target.value === '' ? '' : Math.min(9998, Math.max(1, Number(event.target.value) || 1)))}
+                  className="w-28 glass rounded-xl px-4 py-2 bg-transparent" />
+                {[10, 20, 30, 50, 100, 180].map((value) => (
+                  <Choice key={value} selected={value === quantity} onClick={() => setQuantity(value)}>{value}</Choice>
                 ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm text-gray-600 dark:text-white/60 mb-2">Quantidade de questões {realExamMode ? '(fixa: 180, 45 por área)' : '(máx. depende dos filtros)'}</label>
-              <div className="flex items-center gap-3 flex-wrap">
-                <input
-                  type="number"
-                  disabled={realExamMode}
-                  min={1}
-                  value={quantity}
-                  onChange={(e) => setQuantity(Number(e.target.value) || 1)}
-                  className="w-28 glass rounded-xl px-4 py-3 bg-transparent outline-none"
-                />
-                <div className="flex gap-2 flex-wrap">
-                  {[10, 20, 30, 50, 100, 180].map((n) => (
-                    <button
-                      key={n}
-                      onClick={() => setQuantity(n)}
-                      disabled={realExamMode}
-                      className="px-3 py-2 rounded-xl text-xs glass hover:bg-white/10"
-                    >
-                      {n}
-                    </button>
-                  ))}
-                  <button
-                    onClick={() => setQuantity(9999)}
-                    disabled={realExamMode}
-                    className="px-3 py-2 rounded-xl text-xs glass hover:bg-white/10"
-                  >
-                    Todas
-                  </button>
-                </div>
-              </div>
-            </div>
+                <Choice selected={quantity === 9999} onClick={() => setQuantity(9999)}>Todas da seleção</Choice>
+              </StudyOptions>
+            </>}
 
             <div className="flex items-center gap-3 flex-wrap">
-              <button
-                onClick={() => setShuffleOn((s) => !s)}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
-                  shuffleOn ? 'bg-neon-violet/20 border border-neon-violet/60' : 'glass hover:bg-white/10'
-                }`}
-              >
-                <Shuffle className="w-4 h-4" /> Embaralhar: {shuffleOn ? 'Sim' : 'Não'}
-              </button>
-              <button
-                onClick={() => setTimerOn((s) => !s)}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
-                  timerOn ? 'bg-neon-cyan/20 border border-neon-cyan/60' : 'glass hover:bg-white/10'
-                }`}
-              >
-                <Timer className="w-4 h-4" /> Timer por questão: {timerOn ? 'Sim' : 'Não'}
-              </button>
-              <button
-                onClick={() => setRealExamMode((s) => !s)}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
-                  realExamMode ? 'bg-rose-500/20 border border-rose-400/60' : 'glass hover:bg-white/10'
-                }`}
-              >
-                🎯 Modo prova real (180 questões, 5h30): {realExamMode ? 'Sim' : 'Não'}
-              </button>
+              <Choice selected={shuffleOn} onClick={() => setShuffleOn(!shuffleOn)}>
+                <Shuffle className="w-4 h-4 inline mr-1" /> Embaralhar questões
+              </Choice>
+              {!realExamMode && <Choice selected={timerOn} onClick={() => setTimerOn(!timerOn)}>
+                <Timer className="w-4 h-4 inline mr-1" /> 3 min por questão
+              </Choice>}
             </div>
-            {realExamMode && <p className="text-sm text-gray-600 dark:text-white/70">45 questões por área, correção apenas no fim e cronômetro geral. Se um ano não tiver itens suficientes, outros anos serão usados. Simulação de treino: o ENEM oficial é aplicado em dois dias.</p>}
 
-            {error && <div className="text-rose-300 text-sm">{error}</div>}
+            {error && <p role="alert" className="text-rose-700 dark:text-rose-300 text-sm">{error}</p>}
 
-            <div className="flex gap-3">
-              <button onClick={() => setMode('intro')} className="px-5 py-2.5 rounded-xl glass hover:bg-white/10 text-sm">Voltar</button>
-              <button
-                onClick={fetchExam}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-semibold bg-gradient-to-r from-neon-cyan to-neon-violet text-ink-950"
-              >
+            <div className="flex flex-wrap gap-3">
+              <button type="button" onClick={() => setMode('intro')} className="btn btn-ghost">Voltar</button>
+              <button type="button" onClick={fetchExam} className="btn btn-primary">
                 <Play className="w-4 h-4" /> Carregar prova
               </button>
             </div>
@@ -582,198 +636,173 @@ export default function Simulados({ onOpenChat }) {
         )}
 
         {mode === 'loading' && (
-          <motion.div key="loading" {...MODE_MOTION} className="glass rounded-3xl p-12 text-center">
+          <motion.div key="loading" {...MODE_MOTION} className="glass rounded-3xl p-6 sm:p-12 text-center">
             <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4 text-neon-cyan" />
-            <p className="text-gray-600 dark:text-white/70">{loadingMsg}</p>
+            <p role="status" className="text-muted">{loadingMsg}</p>
+            <button type="button" onClick={() => { loadController.current?.abort(); setMode('config') }} className="btn btn-ghost mt-4">Cancelar</button>
           </motion.div>
         )}
 
         {mode === 'exam' && q && (
-          <motion.div key="exam" {...MODE_MOTION} className="glass rounded-3xl p-8">
-            <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
-              <div className="text-xs text-gray-500 dark:text-white/50">Questão {current + 1} de {questions.length} · {q.area} · ENEM {q.year}</div>
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => {
-                    toggleFavorite({ id: `sim-${q.id}`, year: q.year, area: q.area, q: q.q, opts: q.opts, correct: q.correct, files: q.files, altFiles: q.altFiles, source: 'simulado', userAnswer: answers[q.id] })
-                    refreshFavorite((value) => value + 1)
-                  }}
-                  className={`p-1.5 rounded-lg transition-colors ${isFavorite(`sim-${q.id}`) ? 'text-yellow-400' : 'text-gray-400 dark:text-white/40 hover:text-gray-900 dark:hover:text-white'}`}
-                  title="Favoritar"
-                  aria-label={isFavorite(`sim-${q.id}`) ? 'Remover das favoritas' : 'Adicionar às favoritas'}
-                >
-                  <Star className="w-4 h-4" fill={isFavorite(`sim-${q.id}`) ? 'currentColor' : 'none'} />
+          <motion.div key="exam" {...MODE_MOTION} className="study-card">
+            {loadingWarning && <p role="status" className="mb-4 text-sm text-muted">{loadingWarning}</p>}
+            <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
+              <p className="text-sm text-muted">Questão {current + 1} de {questions.length} · {q.area} · ENEM {q.year}{q.adapted && ' · Adaptada'}</p>
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" onClick={() => {
+                  toggleFavorite(toStudyItem(q, answers[q.id]))
+                  refreshFavorite((value) => value + 1)
+                }} aria-pressed={isFavorite('sim-' + q.id)} aria-label="Questão favorita" className="btn btn-ghost min-h-11 px-3">
+                  <Star className="w-4 h-4" fill={isFavorite('sim-' + q.id) ? 'currentColor' : 'none'} />
                 </button>
-                {realExamMode ? <div className="font-mono text-sm" aria-label="Tempo restante da prova">⏱ {Math.floor(totalTimeLeft / 3600)}:{String(Math.floor(totalTimeLeft % 3600 / 60)).padStart(2, '0')}:{String(totalTimeLeft % 60).padStart(2, '0')}</div> : timerOn && (
-                  <div className={`inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-lg ${timeLeft <= 30 ? 'bg-rose-500/20 text-rose-300' : 'glass'}`}>
-                    <Timer className="w-3.5 h-3.5" /> {formatTime(timeLeft)}
-                  </div>
-                )}
-                <div className="text-xs text-gray-500 dark:text-white/50">{Object.keys(answers).length} {Object.keys(answers).length === 1 ? 'respondida' : 'respondidas'}</div>
+                {(realExamMode || timerActive) && <div role="timer" aria-live="off" aria-label={realExamMode ? 'Tempo restante da prova' : 'Tempo restante da questão'}
+                  className={'inline-flex items-center gap-1.5 text-sm font-mono px-3 py-1.5 rounded-lg ' + (!realExamMode && timeLeft <= 30 ? 'text-rose-700 dark:text-rose-300' : '')}>
+                  <Timer className="w-4 h-4" /> {realExamMode ? formatTime(totalTimeLeft, true) : formatTime(timeLeft)}
+                </div>}
+                <span className="text-sm text-muted">{questions.length - unanswered} de {questions.length} respondidas</span>
               </div>
             </div>
-            <div className="h-2 rounded-full bg-white/10 overflow-hidden mb-6">
-              <div className="bar-smooth h-full bg-gradient-to-r from-neon-cyan to-neon-violet" style={{ width: `${((current + 1) / questions.length) * 100}%` }} />
-            </div>
-            <div className="mb-6 flex max-h-28 flex-wrap gap-1 overflow-y-auto scrollbar-thin pr-1" aria-label="Navegação das questões">
-              {questions.map((item, index) => <button key={item.id} onClick={() => goToQuestion(index)} aria-label={`Ir para questão ${index + 1}${answers[item.id] !== undefined ? ', respondida' : ''}`}
-                className={`h-7 w-7 rounded-md text-[10px] font-semibold ${index === current ? 'bg-neon-cyan text-ink-950' : answers[item.id] !== undefined ? 'bg-neon-violet/25 text-neon-violet' : 'glass hover:bg-white/10'}`}>{index + 1}</button>)}
-            </div>
+            <progress className="w-full mb-5" max={questions.length} value={questions.length - unanswered} aria-label="Questões respondidas" />
+            <nav className="mb-6 flex max-h-36 flex-wrap gap-1 overflow-y-auto scrollbar-thin pr-1" aria-label="Navegação das questões">
+              {questions.map((item, index) => (
+                <button type="button" key={item.id} onClick={() => goToQuestion(index)} aria-current={index === current ? 'step' : undefined}
+                  aria-label={'Ir para questão ' + (index + 1) + (answers[item.id] !== undefined ? ', respondida' : '') + (timerActive && millisecondsByQuestion[item.id] === 0 ? ', tempo esgotado' : '')}
+                  className={'min-h-9 min-w-9 rounded-md text-xs font-semibold ' + (index === current ? 'bg-neon-cyan text-ink-950' : answers[item.id] !== undefined ? 'bg-neon-violet/25' : 'glass hover:bg-white/10')}>
+                  {index + 1}
+                </button>
+              ))}
+            </nav>
 
-            <motion.div
-              key={q.id}
-              initial={{ y: 8 }}
-              animate={{ y: 0 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            >
-              {q.files && q.files.length > 0 && (
-                <div className="mb-4 space-y-2">
-                  {q.files.map((f, i) => {
-                    const src = safeImageUrl(f)
-                    return src ? <img key={i} src={src} alt={`imagem da questão ${q.id}`} className="max-w-full rounded-xl border border-gray-200 dark:border-white/10" /> : null
-                  })}
-                </div>
-              )}
-
-              {q.q && (
-                <div className="mb-6 text-white/85 leading-relaxed whitespace-pre-line text-sm md:text-base max-h-[40vh] overflow-y-auto scrollbar-thin pr-2">
-                  {q.q}
-                </div>
-              )}
-
-              <div className="space-y-3 mb-8">
-                {q.opts.map((opt, i) => {
-                  const selected = answers[q.id] === i
-                  const altFile = q.altFiles?.[i]
-                  return (
-                    <button
-                      key={i}
-                      onClick={() => handleAnswer(q.id, i)}
-                      className={`w-full text-left px-5 py-4 rounded-2xl border transition-colors ${
-                        selected ? 'bg-neon-cyan/20 border-neon-cyan/60' : 'glass hover:bg-white/10 border-gray-200 dark:border-white/10'
-                      }`}
-                    >
-                      <span className="inline-flex items-start gap-3">
-                        <span className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-sm font-bold shrink-0">
-                          {String.fromCharCode(65 + i)}
-                        </span>
-                        <span className="text-sm flex-1">
-                          {opt}
-                          {safeImageUrl(altFile) && <img src={safeImageUrl(altFile)} alt="" className="mt-2 max-w-full rounded-lg" />}
-                        </span>
-                      </span>
-                    </button>
-                  )
-                })}
+            <div key={q.id} className="space-y-5">
+              <QuestionStem question={q} onZoom={setOpenImage} />
+              {expired && <p role="status" className="text-sm text-rose-700 dark:text-rose-300">O tempo desta questão terminou.</p>}
+              <div role="group" aria-label="Alternativas" className="space-y-3 mb-8">
+                {q.opts.map((_, index) => <div key={index} className="grid gap-2">
+                  <button type="button" onClick={() => handleAnswer(q.id, index)} aria-pressed={answers[q.id] === index}
+                    disabled={expired} className={'w-full text-left px-4 py-3 rounded-2xl border transition-colors ' +
+                    (answers[q.id] === index ? 'bg-neon-cyan/20 border-neon-cyan/60' : 'glass hover:bg-white/10 border-gray-200 dark:border-white/10')}>
+                    <span className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-sm font-bold shrink-0">{String.fromCharCode(65 + index)}</span>
+                      <QuestionOption question={q} index={index} />
+                    </span>
+                  </button>
+                  <QuestionOptionZoom question={q} index={index} onZoom={setOpenImage} />
+                </div>)}
               </div>
-            </motion.div>
-            <div className="flex items-center justify-between">
-              <button
-                      onClick={() => goToQuestion(current - 1)}
-                disabled={current === 0}
-                className="px-5 py-2.5 rounded-xl glass hover:bg-white/10 text-sm disabled:opacity-40"
-              >
-                Anterior
-              </button>
-              {current < questions.length - 1 ? (
-                <button
-                  onClick={() => goToQuestion(current + 1)}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-neon-cyan to-neon-violet text-ink-950 font-semibold text-sm"
-                >
-                  Próxima →
-                </button>
-              ) : (
-                <button
-                  onClick={finish}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-neon-cyan to-neon-violet text-ink-950 font-semibold text-sm"
-                >
-                  Finalizar e corrigir
-                </button>
-              )}
             </div>
-            {realExamMode && <button onClick={() => { if (window.confirm('Finalizar a prova e corrigir agora?')) finish() }} className="mt-5 text-sm text-neon-cyan no-print">Finalizar prova antes do tempo</button>}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <button type="button" onClick={() => goToQuestion(current - 1)} disabled={current === 0} className="btn btn-ghost disabled:opacity-40">Anterior</button>
+              {current < questions.length - 1 && <button type="button" onClick={() => goToQuestion(current + 1)} className="btn btn-primary">Próxima questão</button>}
+              {current === questions.length - 1 && <button type="button" onClick={requestFinish} className="btn btn-primary">Finalizar e corrigir</button>}
+            </div>
+            {current < questions.length - 1 && <button type="button" onClick={requestFinish} className="mt-5 text-sm underline no-print">Finalizar simulado</button>}
           </motion.div>
         )}
 
         {mode === 'result' && result && (
           <motion.div key="result" {...MODE_MOTION} className="space-y-6">
-            <div className="glass rounded-3xl p-8 text-center">
-              <div className="font-display text-6xl font-bold text-gradient mb-2">{result.overall.score}</div>
-              <p className="text-gray-600 dark:text-white/60 mb-2">Índice de desempenho estimado (0–1000): {result.overall.low}–{result.overall.high}</p>
-              <p className="text-xs text-gray-500 dark:text-white/60 mb-2">Faixa estatística aproximada de 95% para a proporção de acertos, supondo questões comparáveis e independentes. Não é intervalo da nota TRI oficial.</p>
-              <p className="text-xs text-gray-500 dark:text-white/60 mb-2">Sem parâmetros calibrados das questões, a ordem dos acertos não permite estimar a TRI com segurança. Mesmo desempenho gera o mesmo índice, independentemente do embaralhamento.</p>
-              <p className="text-sm text-gray-500 dark:text-white/50">{result.correctCount} {result.correctCount === 1 ? 'acerto' : 'acertos'} de {result.total}</p>
-            </div>
-            <div className="print-only">
+            <section className="glass rounded-3xl p-6 sm:p-8 text-center" aria-labelledby="resultado-simulado">
+              <h2 id="resultado-simulado" className="font-display text-2xl font-bold">Resultado do simulado</h2>
+              <p className="my-3 font-display text-5xl font-bold text-gradient">{result.correctCount} de {result.total}</p>
+              <p className="text-sm text-muted">Acertos{result.unanswered ? ' · Em branco: ' + result.unanswered : ''}</p>
+              <p className="mt-5 text-sm">Índice diagnóstico {result.overall.score} de 1000 · Faixa estimada {result.overall.low}–{result.overall.high}</p>
+              <p className="mt-2 text-xs text-muted">A faixa estima a proporção de acertos com 95% de confiança sob a hipótese de questões comparáveis e independentes. A nota TRI oficial segue outro método.</p>
+            </section>
+
+            {printing && <section className="print-only">
               <h2>Questões e respostas</h2>
               {result.responses.map((item, index) => <div key={item.id} className="print-question">
-                <strong>{index + 1}. {item.area} · ENEM {item.year}: {item.q}</strong>
-                {item.files?.map((file) => { const src = safeImageUrl(file); return src ? <img key={file} src={src} alt="Imagem da questão" className="max-w-full" /> : null })}
-                {item.opts.map((option, i) => <p key={i}>{String.fromCharCode(65 + i)}) {option} {safeImageUrl(item.altFiles?.[i]) && <img src={safeImageUrl(item.altFiles[i])} alt="Alternativa ilustrada" className="max-w-full" />}</p>)}
+                <strong>{index + 1}. {item.area} · ENEM {item.year}{item.adapted && ' · Adaptada'}</strong>
+                <QuestionStem question={item} print />
+                {item.opts.map((_, i) => <div key={i}>{String.fromCharCode(65 + i)}) <QuestionOption question={item} index={i} print /></div>)}
                 <p>Sua resposta: {answers[item.id] === undefined ? 'Em branco' : String.fromCharCode(65 + answers[item.id])} · Gabarito: {String.fromCharCode(65 + item.correctIndex)}</p>
               </div>)}
-            </div>
+            </section>}
 
-            <div className="glass rounded-3xl p-8">
-              <h3 className="font-display text-xl font-bold mb-4">Desempenho por área</h3>
+            <section className="glass rounded-3xl p-6 sm:p-8" aria-labelledby="areas-simulado">
+              <h2 id="areas-simulado" className="font-display text-xl font-bold mb-4">Desempenho por área</h2>
               <div className="space-y-3">
                 {Object.entries(result.areas).map(([area, estimate]) => (
-                  <div key={area} className="flex items-center gap-4">
-                    <div className="w-44 text-sm font-medium">{area}</div>
-                    <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-neon-cyan to-neon-violet" style={{ width: `${estimate.score / 10}%` }} />
-                    </div>
-                    <div className="min-w-28 text-right text-sm"><strong>{estimate.score}</strong><div className="text-xs text-gray-500 dark:text-white/60">{estimate.correct}/{estimate.total} · {estimate.low}–{estimate.high}</div></div>
+                  <div key={area} className="grid gap-1 sm:grid-cols-[10rem_1fr_8rem] sm:items-center">
+                    <div className="text-sm font-medium">{area}</div>
+                    <progress className="w-full" max={estimate.total} value={estimate.correct} aria-label={'Acertos em ' + area} />
+                    <div className="text-sm sm:text-right">{estimate.correct}/{estimate.total} acertos</div>
                   </div>
                 ))}
               </div>
-            </div>
+              {result.correctCount < result.total && weakestArea && <div className="mt-6 border-t border-line pt-4">
+                <p className="text-sm">Comece a revisão por <strong>{weakestArea}</strong>, a área com a menor proporção de acertos.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {result.total - result.unanswered > result.correctCount && <Link className="btn btn-primary"
+                    to={'/quiz/' + encodeURIComponent(subjectsByArea[weakestArea] || 'Geral') + '?estudo=erros&materia=' + encodeURIComponent(weakestArea)}>Abrir caderno de erros</Link>}
+                  <Link className="btn btn-ghost" to={'/quiz/' + encodeURIComponent(subjectsByArea[weakestArea] || 'Geral') + '?estudo=treino'}>Escolher treino</Link>
+                </div>
+              </div>}
+            </section>
 
-            <div className="glass rounded-3xl p-8">
+            <section className="glass rounded-3xl p-6 sm:p-8 no-print" aria-labelledby="gabarito-simulado">
               <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-                <h3 className="font-display text-xl font-bold">Gabarito</h3>
-                <button
-                  onClick={() => setShowOnlyWrong((s) => !s)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors ${
-                    showOnlyWrong ? 'bg-rose-500/20 border border-rose-400/60' : 'glass hover:bg-white/10 dark:hover:bg-white/10'
-                  }`}
-                >
-                  {showOnlyWrong ? 'Mostrando apenas erros' : 'Mostrar apenas erros'}
-                </button>
+                <h2 id="gabarito-simulado" className="font-display text-xl font-bold">Gabarito</h2>
+                <Choice selected={showOnlyWrong} onClick={() => setShowOnlyWrong(!showOnlyWrong)}>Erros e itens em branco</Choice>
               </div>
-              <div className="space-y-3 max-h-[400px] overflow-y-auto scrollbar-thin pr-1">
-                {result.responses
-                  .filter((r) => (showOnlyWrong ? !r.correct : true))
-                  .map((r) => (
-                  <div key={r.id} className="flex items-start gap-3 p-3 rounded-xl bg-white/5">
-                    {r.correct ? <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" /> : <XCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />}
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium">Q{r.id} · {r.area} · ENEM {r.year}</div>
-                      <div className="text-xs text-gray-600 dark:text-white/60">
-                        Sua resposta: {answers[r.id] !== undefined ? String.fromCharCode(65 + answers[r.id]) : '—'} · Gabarito: {String.fromCharCode(65 + r.correctIndex)}
+              <div className="space-y-3">
+                {result.responses.map((item, index) => (showOnlyWrong && item.correct ? null :
+                  <details key={item.id} open={openReviews[item.id] || undefined} className="rounded-xl glass px-4"
+                    onToggle={(event) => {
+                      const expanded = event.currentTarget.open
+                      setOpenReviews((previous) => Boolean(previous[item.id]) === expanded ? previous : { ...previous, [item.id]: expanded })
+                    }}>
+                    <summary className="cursor-pointer py-3 text-sm">
+                      {item.correct ? <CheckCircle2 aria-hidden className="mr-2 inline h-4 w-4 text-emerald-600 dark:text-emerald-400" /> : <XCircle aria-hidden className="mr-2 inline h-4 w-4 text-rose-600 dark:text-rose-400" />}
+                      Questão {index + 1} · {item.area} · {item.correct ? 'Correta' : answers[item.id] === undefined ? 'Em branco' : 'Incorreta'}
+                    </summary>
+                    {openReviews[item.id] && <div className="mb-5 space-y-3 text-sm">
+                      <QuestionStem question={item} onZoom={setOpenImage} />
+                      <ol type="A" className="space-y-2 pl-6">
+                        {item.opts.map((_, optionIndex) => <li key={optionIndex} className="list-[upper-alpha]"><QuestionOption question={item} index={optionIndex} onZoom={setOpenImage} /></li>)}
+                      </ol>
+                      <p>Sua resposta: {answers[item.id] !== undefined ? String.fromCharCode(65 + answers[item.id]) : 'em branco'} · Gabarito: <strong>{String.fromCharCode(65 + item.correctIndex)}</strong></p>
+                      {item.explain && <ExamExplanation text={item.explain} />}
+                      <p className="text-muted"><QuestionSource question={{ ...item, source: 'simulado', sourceUrl: item.sourceUrl || officialExamUrl(item.year) }} />
+                        {item.adapted && <> · <a href={item.answerKeyUrl || recentExamFiles(item.year, 2).answers} target="_blank" rel="noreferrer" className="underline">Gabarito oficial</a></>}
+                      </p>
+                      <QuestionImageNotice question={item} />
+                      <div className="flex flex-wrap gap-2">
+                        {!item.correct && <button type="button" disabled={explaining[item.id]} onClick={() => explainError(item)} className="btn btn-ghost">
+                          {explaining[item.id] ? 'Explicando…' : 'Explicar com IA'}
+                        </button>}
+                        <button type="button" className="btn btn-tutor"
+                          onClick={() => onOpenChat?.(buildQuestionContext(item, answers[item.id], { reveal: true }))}>Perguntar ao tutor</button>
                       </div>
-                      {!r.correct && <div className="mt-2 text-sm">
-                        <button disabled={explaining[r.id]} onClick={() => explainError(r)} className="text-neon-cyan no-print">{explaining[r.id] ? 'Explicando…' : 'Explicar meu erro com IA'}</button>
-                        {explanations[r.id] && <AIResponse text={explanations[r.id]} className="mt-3" />}
-                      </div>}
-                      <button onClick={() => onOpenChat?.(`Questão: ${r.q}\nAlternativas: ${r.opts.map((o, i) => `${String.fromCharCode(65 + i)}) ${o}`).join(' | ')}\nSua resposta: ${answers[r.id] === undefined ? 'em branco' : r.opts[answers[r.id]]}\nGabarito: ${r.opts[r.correctIndex]}`)} className="text-xs text-neon-cyan mt-2 no-print">Perguntar ao tutor</button>
-                    </div>
-                  </div>
+                      {explanations[item.id] && <ExamExplanation text={explanations[item.id]} />}
+                    </div>}
+                  </details>
                 ))}
+                {showOnlyWrong && result.correctCount === result.total && <p className="text-sm text-muted">Você acertou todas as questões.</p>}
               </div>
-            </div>
+            </section>
 
-            <div className="flex justify-center gap-3 flex-wrap">
-              <button onClick={reset} className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl font-semibold glass hover:bg-white/10">
-                <RotateCcw className="w-4 h-4" /> Refazer simulado
-              </button>
-              <button onClick={() => window.print()} className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl font-semibold bg-gradient-to-r from-neon-cyan to-neon-violet text-ink-950 no-print">
-                Salvar como PDF
-              </button>
+            <div className="flex justify-center gap-3 flex-wrap no-print">
+              <button type="button" onClick={reset} className="btn btn-ghost"><RotateCcw className="w-4 h-4" /> Fazer outro simulado</button>
+              <button type="button" onClick={() => window.print()} className="btn btn-primary">Salvar como PDF</button>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+      <QuestionImageDialog image={openImage} onClose={() => setOpenImage(null)} />
+      {finishPrompt && <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-black/65 p-4">
+        <section ref={confirmDialog} role="dialog" aria-modal="true" aria-labelledby="confirm-exam-title" aria-describedby="confirm-exam-description"
+          className="w-full max-w-md rounded-3xl border border-line bg-white p-6 text-gray-900 shadow-xl dark:bg-ink-900 dark:text-white">
+          <h2 id="confirm-exam-title" className="font-display text-xl font-bold">Finalizar simulado?</h2>
+          <p id="confirm-exam-description" className="mt-3 text-muted">
+            {unanswered === 1 ? 'Ainda há uma questão em branco.' : 'Ainda há ' + unanswered + ' questões em branco.'} Você pode voltar e responder antes de corrigir.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button type="button" ref={cancelFinish} className="btn btn-ghost" onClick={() => setFinishPrompt(false)}>Continuar respondendo</button>
+            <button type="button" className="btn btn-primary" onClick={finish}>Finalizar mesmo assim</button>
+          </div>
+        </section>
+      </div>}
+    </main>
   )
 }

@@ -1,7 +1,7 @@
 import React from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { X, Send, Sparkles, Bot, User } from 'lucide-react'
-import MathText from './MathText.jsx'
+import LoadBoundary from './LoadBoundary.jsx'
 import { askAI } from '../lib/ai.js'
 import useModalFocus from '../lib/useModalFocus.js'
 
@@ -10,64 +10,85 @@ const AIResponse = React.lazy(() => import('./AIResponse.jsx'))
 const SYSTEM_PROMPT = `Você é um tutor de estudos amigável, didático e paciente. Responda em português do Brasil.
 Simplifique conceitos, use exemplos claros e curtos. Se o aluno errar, corrija com gentileza.
 Mantenha respostas concisas (até ~120 palavras) e focadas no aprendizado.
+Você recebe somente texto. Quando a pergunta depender de uma figura ausente, explique a limitação e peça ao aluno que descreva a figura. Preserve qualquer orientação de dica sem revelar o gabarito.
 Organize em parágrafos curtos ou passos numerados com Markdown simples. Coloque fórmulas entre $...$ ou $$...$$, confira as contas e não use comandos LaTeX fora das fórmulas.`
 
-export default function ChatAI({ open, onClose, context }) {
-  const [messages, setMessages] = React.useState([
-    { role: 'assistant', text: 'Olá! Sou seu tutor de IA. Posso simplificar qualquer assunto. O que você gostaria de entender?' }
-  ])
+export default function ChatAI({ open, onClose, context, returnFocusTo }) {
+  const [messages, setMessages] = React.useState([])
   const [input, setInput] = React.useState('')
   const [typing, setTyping] = React.useState(false)
+  const [sendError, setSendError] = React.useState('')
+  const reduceMotion = useReducedMotion()
   const scrollRef = React.useRef(null)
   const dialogRef = React.useRef(null)
   const closeButtonRef = React.useRef(null)
-  const requestVersion = React.useRef(0)
+  const inputRef = React.useRef(null)
+  const requestRef = React.useRef(null)
   const followScroll = React.useRef(true)
-  useModalFocus(open, dialogRef, closeButtonRef, onClose)
+  useModalFocus(open, dialogRef, closeButtonRef, onClose, returnFocusTo)
 
   React.useEffect(() => {
-    requestVersion.current += 1
     followScroll.current = true
     setTyping(false)
-    setMessages([{ role: 'assistant', text: context ? 'Estou vendo a questão atual. O que você gostaria de entender?' : 'Olá! Sou seu tutor de IA. Posso simplificar qualquer assunto. O que você gostaria de entender?' }])
+    setSendError('')
+    setInput('')
+    setMessages([{
+      role: 'assistant',
+      text: context ? 'Recebi o contexto em texto. O que você gostaria de entender?' : 'Olá! Em qual assunto você gostaria de ajuda?'
+    }])
+    return () => {
+      requestRef.current?.abort()
+      requestRef.current = null
+    }
   }, [context])
 
   React.useEffect(() => {
     if (open && followScroll.current && scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight
     }
-  }, [messages, typing, open])
+  }, [messages, typing, open, sendError])
 
-  const send = async () => {
-    const t = input.trim()
-    if (!t || typing) return
-    const version = ++requestVersion.current
+  const requestReply = async (nextMessages) => {
+    if (requestRef.current) return
+    const controller = new AbortController()
+    requestRef.current = controller
     followScroll.current = true
-    const userMsg = { role: 'user', text: t }
-    const nextMessages = [...messages, userMsg]
     setMessages(nextMessages)
-    setInput('')
+    setSendError('')
     setTyping(true)
 
     try {
       const systemContent = context
         ? `${SYSTEM_PROMPT}\n\nContexto atual (questão/assunto que o aluno está estudando):\n${context}`
         : SYSTEM_PROMPT
-      // O cumprimento inicial e erros locais não ajudam a responder à pergunta.
       const apiMessages = nextMessages.slice(1)
-        .filter((m) => m.role === 'user' || (m.role === 'assistant' && !m.text.startsWith('⚠️')))
         .slice(-8)
         .map((m) => ({ role: m.role, content: m.text }))
 
-      const reply = await askAI([{ role: 'system', content: systemContent }, ...apiMessages], { max_tokens: 900 })
-      if (version !== requestVersion.current) return
-      followScroll.current = false
-      setMessages((m) => [...m, { role: 'assistant', text: reply }])
+      const reply = await askAI([{ role: 'system', content: systemContent }, ...apiMessages], {
+        max_tokens: 900,
+        signal: controller.signal
+      })
+      if (requestRef.current !== controller) return
+      setMessages((history) => [...history, { role: 'assistant', text: reply, renderMarkdown: true }])
     } catch (err) {
-      if (version === requestVersion.current) setMessages((m) => [...m, { role: 'assistant', text: `⚠️ Erro ao consultar a IA: ${err.message}` }])
+      if (requestRef.current === controller) setSendError(err.message)
     } finally {
-      if (version === requestVersion.current) setTyping(false)
+      if (requestRef.current === controller) {
+        requestRef.current = null
+        setTyping(false)
+      }
     }
+  }
+
+  function send(event) {
+    event.preventDefault()
+    const text = input.trim()
+    if (!text || requestRef.current) return
+    const history = sendError ? messages.slice(0, -1) : messages
+    setInput('')
+    inputRef.current?.focus()
+    requestReply([...history, { role: 'user', text }])
   }
 
   return (
@@ -77,7 +98,7 @@ export default function ChatAI({ open, onClose, context }) {
           initial={false}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.3 }}
+          transition={{ duration: reduceMotion ? 0 : 0.3 }}
           className="fixed inset-0 z-[60] flex items-center justify-center p-4 md:p-8"
         >
           <motion.div
@@ -93,10 +114,10 @@ export default function ChatAI({ open, onClose, context }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="studyhub-tutor-title"
-            initial={{ y: 24, scale: 0.97, opacity: 0 }}
+            initial={reduceMotion ? false : { y: 24, scale: 0.97, opacity: 0 }}
             animate={{ y: 0, scale: 1, opacity: 1 }}
             exit={{ y: 24, scale: 0.97, opacity: 0 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: reduceMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
             className="relative w-full max-w-3xl h-[85vh] supports-[height:100dvh]:h-[85dvh] glass-strong rounded-3xl flex flex-col overflow-hidden shadow-glowv"
           >
             {/* header */}
@@ -107,12 +128,10 @@ export default function ChatAI({ open, onClose, context }) {
                 </div>
                 <div>
                   <div id="studyhub-tutor-title" className="font-display font-bold">Tutor IA</div>
-                  <div className="text-xs text-gray-500 dark:text-white/50 flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Online
-                  </div>
+                  <div className="text-xs text-muted">Ajuda por texto</div>
                 </div>
               </div>
-              <button ref={closeButtonRef} onClick={onClose} aria-label="Fechar tutor IA" className="p-2 rounded-xl hover:bg-white/10 transition-colors">
+              <button type="button" ref={closeButtonRef} onClick={onClose} aria-label="Fechar tutor IA" className="p-2 rounded-xl hover:bg-white/10 transition-colors">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -127,7 +146,7 @@ export default function ChatAI({ open, onClose, context }) {
                 {messages.map((m, i) => (
                   <motion.div
                     key={i}
-                    initial={{ y: 8 }}
+                    initial={reduceMotion ? false : { y: 8 }}
                     animate={{ y: 0, scale: 1 }}
                     transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                     className={`flex gap-3 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
@@ -144,11 +163,13 @@ export default function ChatAI({ open, onClose, context }) {
                           : 'glass rounded-bl-sm'
                       }`}
                     >
-                      {m.role === 'assistant' ? (
-                        <React.Suspense fallback={<MathText text={m.text} />}>
-                          <div className="tutor-response-enter"><AIResponse text={m.text} /></div>
-                        </React.Suspense>
-                      ) : <MathText text={m.text} />}
+                      {m.renderMarkdown ? (
+                        <LoadBoundary fallback={<p className="whitespace-pre-wrap break-words">{m.text}</p>}>
+                          <React.Suspense fallback={<p className="whitespace-pre-wrap break-words">{m.text}</p>}>
+                            <div className="tutor-response-enter"><AIResponse text={m.text} /></div>
+                          </React.Suspense>
+                        </LoadBoundary>
+                      ) : <p className="whitespace-pre-wrap break-words">{m.text}</p>}
                     </div>
                     {m.role === 'user' && (
                       <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
@@ -161,11 +182,12 @@ export default function ChatAI({ open, onClose, context }) {
 
               {typing && (
                 <motion.div
-                  initial={{ y: 8 }}
+                  initial={reduceMotion ? false : { y: 8 }}
                   animate={{ y: 0 }}
                   transition={{ duration: 0.15 }}
                   className="flex gap-3"
                 >
+                  <span className="sr-only" role="status">Aguardando resposta do tutor…</span>
                   <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-neon-cyan to-neon-violet flex items-center justify-center shrink-0">
                     <Bot className="w-4 h-4 text-ink-950" />
                   </div>
@@ -174,8 +196,8 @@ export default function ChatAI({ open, onClose, context }) {
                       <motion.span
                         key={i}
                         className="w-2 h-2 rounded-full bg-neon-cyan"
-                        animate={{ y: [0, -6, 0], opacity: [0.4, 1, 0.4] }}
-                        transition={{ duration: 0.9, repeat: Infinity, delay: i * 0.15 }}
+                        animate={reduceMotion ? undefined : { y: [0, -6, 0], opacity: [0.4, 1, 0.4] }}
+                        transition={reduceMotion ? undefined : { duration: 0.9, repeat: Infinity, delay: i * 0.15 }}
                       />
                     ))}
                   </div>
@@ -184,19 +206,28 @@ export default function ChatAI({ open, onClose, context }) {
             </div>
 
             {/* input */}
-            <div className="p-4 border-t border-gray-200 dark:border-white/10">
+            <form onSubmit={send} className="p-4 border-t border-gray-200 dark:border-white/10">
+              {sendError && (
+                <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+                  <p role="alert" className="text-muted">{sendError}</p>
+                  <button type="button" className="btn btn-ghost" onClick={() => {
+                    inputRef.current?.focus()
+                    requestReply(messages)
+                  }}>Reenviar mensagem</button>
+                </div>
+              )}
               <div className="flex items-center gap-2 glass rounded-2xl px-4 py-2">
                 <input
+                  ref={inputRef}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && send()}
                   placeholder="Pergunte algo ao tutor..."
                   aria-label="Mensagem para o Tutor"
                   maxLength={4000}
                   className="min-w-0 flex-1 bg-transparent outline-none text-sm py-2 placeholder:text-gray-400 dark:text-white/85"
                 />
                 <button
-                  onClick={send}
+                  type="submit"
                   aria-label="Enviar mensagem"
                   disabled={!input.trim() || typing}
                   className="shrink-0 w-9 h-9 rounded-xl bg-gradient-to-r from-neon-cyan to-neon-violet flex items-center justify-center text-ink-950 hover:opacity-90 transition-opacity disabled:opacity-50"
@@ -207,7 +238,7 @@ export default function ChatAI({ open, onClose, context }) {
               <div className="flex items-start gap-2 mt-2 text-[11px] text-gray-600 dark:text-white/65">
                 <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" /> A Groq recebe esta mensagem, até sete mensagens recentes e o contexto da questão, quando houver.
               </div>
-            </div>
+            </form>
           </motion.div>
         </motion.div>
       )}

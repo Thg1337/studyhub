@@ -69,7 +69,8 @@ test('navegação move o foco e anuncia o título da nova página', async () => 
     assert.equal(importButton?.type, 'button')
     importButton.focus()
     assert.equal(document.activeElement, importButton)
-    assert.equal(document.querySelector('input[type="file"]')?.accept, 'application/json')
+    const formats = document.querySelector('input[type="file"]')?.accept.split(',')
+    assert.ok(formats?.includes('application/json') && formats.includes('.json'))
   } finally {
     await cleanup()
   }

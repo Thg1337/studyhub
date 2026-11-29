@@ -25,5 +25,14 @@ export function recordResult(item, correct, rating = correct ? 'good' : 'again')
     if (index < 0) list.unshift(updated)
     else list[index] = updated
     localStorage.setItem(KEY, JSON.stringify(list.slice(0, 300)))
+    return true
+  } catch { return false }
+}
+
+export function removeReview(id) {
+  try {
+    const list = getAll()
+    const next = list.filter((item) => item.id !== id)
+    if (next.length !== list.length) localStorage.setItem(KEY, JSON.stringify(next))
   } catch { /* armazenamento opcional */ }
 }

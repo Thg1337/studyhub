@@ -1,22 +1,24 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { Sparkles, Menu, X, Sun, Moon, ArrowUpRight, Pencil } from 'lucide-react'
 import { useTheme } from './ThemeToggle.jsx'
 
 const links = [
   { to: '/', label: 'Início' },
-  { to: '/explore', label: 'Explorar' },
+  { to: '/quiz/Matemática', label: 'Prática' },
   { to: '/simulados', label: 'Simulados' },
+  { to: '/explore', label: 'Explorar' },
   { to: '/flashcards', label: 'Flashcards' },
   { to: '/favoritas', label: 'Favoritas' },
-  { to: '/progresso', label: 'Progresso' },
-  { to: '/quiz/Matemática', label: 'Prática' }
+  { to: '/progresso', label: 'Progresso' }
 ]
 
 export default function Navbar({ currentLocation, onOpenChat, onPreloadRoute, scratchpadOpen, onToggleScratchpad }) {
   const [open, setOpen] = React.useState(false)
   const [navigation, setNavigation] = React.useState(null)
+  const menuButton = React.useRef(null)
+  const reduceMotion = useReducedMotion()
   const pending = navigation?.fromKey === currentLocation.key ? navigation.to : null
   React.useEffect(() => {
     setNavigation((request) => request?.fromKey === currentLocation.key ? request : null)
@@ -26,6 +28,13 @@ export default function Navbar({ currentLocation, onOpenChat, onPreloadRoute, sc
     ? currentLocation.pathname.startsWith('/quiz/')
     : currentLocation.pathname === to
 
+  function handleMenuKey(event) {
+    if (!open || event.key !== 'Escape') return
+    event.preventDefault()
+    setOpen(false)
+    menuButton.current?.focus()
+  }
+
   function showNavigation(event, to) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     const samePath = currentLocation.pathname === to || currentLocation.pathname === encodeURI(to)
@@ -34,7 +43,7 @@ export default function Navbar({ currentLocation, onOpenChat, onPreloadRoute, sc
   }
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50">
+    <header className="fixed inset-x-0 top-0 z-50" onKeyDown={handleMenuKey}>
       <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 sm:py-4">
         <div className="glass-strong flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5 sm:px-5 sm:py-3">
           <Link to="/" onClick={(event) => showNavigation(event, '/')} className="group flex items-center gap-2.5" aria-label="StudyHub — início">
@@ -79,15 +88,17 @@ export default function Navbar({ currentLocation, onOpenChat, onPreloadRoute, sc
               <Pencil className="h-4 w-4" aria-hidden="true" /> <span className="hidden xl:inline">Rascunho</span>
             </button>
 
-            <button onClick={onOpenChat} className="btn btn-primary !hidden !px-4 !py-2.5 lg:!inline-flex">
+            <button type="button" onClick={(event) => onOpenChat('', event.currentTarget)} className="btn btn-ghost !hidden !px-4 !py-2.5 lg:!inline-flex">
               <Sparkles className="h-4 w-4" /> Tutor IA
             </button>
 
             <button
+              type="button"
+              ref={menuButton}
               className={`relative flex h-9 w-9 items-center justify-center rounded-full border border-line text-fg lg:hidden ${pending ? 'border-accent/50' : ''}`}
               onClick={() => setOpen(!open)}
               aria-expanded={open}
-              aria-controls="menu-mobile"
+              aria-controls={open ? 'menu-mobile' : undefined}
               aria-label={open ? 'Fechar menu' : 'Abrir menu'}
             >
               {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -100,10 +111,10 @@ export default function Navbar({ currentLocation, onOpenChat, onPreloadRoute, sc
           {open && (
             <motion.div
               id="menu-mobile"
-              initial={{ opacity: 0, y: -8, scale: 0.98 }}
+              initial={reduceMotion ? false : { opacity: 0, y: -8, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.98, transition: { duration: 0.15, ease: 'easeIn' } }}
-              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              exit={reduceMotion ? undefined : { opacity: 0, y: -6, scale: 0.98, transition: { duration: 0.15, ease: 'easeIn' } }}
+              transition={{ duration: reduceMotion ? 0 : 0.25, ease: [0.22, 1, 0.36, 1] }}
               className="nav-sheet glass-strong mt-2 rounded-2xl p-3 lg:hidden"
             >
               <nav className="flex flex-col" aria-label="Navegação móvel">
@@ -127,7 +138,7 @@ export default function Navbar({ currentLocation, onOpenChat, onPreloadRoute, sc
                   aria-controls={scratchpadOpen ? 'scratchpad' : undefined} className="btn btn-ghost !px-2">
                   <Pencil className="h-4 w-4" aria-hidden="true" /> Rascunho
                 </button>
-                <button onClick={() => { setOpen(false); onOpenChat() }} className="btn btn-primary !px-2">
+                <button type="button" onClick={() => { setOpen(false); onOpenChat('', menuButton.current) }} className="btn btn-ghost !px-2">
                   <Sparkles className="h-4 w-4" /> Abrir tutor IA
                 </button>
               </div>

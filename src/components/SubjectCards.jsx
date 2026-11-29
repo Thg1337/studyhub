@@ -14,7 +14,7 @@ const subjects = [
 
 export default function SubjectCards() {
   return (
-    <section id="materias" className="mx-auto max-w-7xl scroll-mt-24 px-6 py-20 sm:py-24">
+    <section id="materias" className="mx-auto max-w-7xl scroll-mt-24 px-6 pb-20 pt-10 sm:pb-24 sm:pt-14">
       <div className="flex flex-wrap items-end justify-between gap-6 border-b border-line pb-8" data-reveal>
         <div>
           <p className="eyebrow">
@@ -31,31 +31,20 @@ export default function SubjectCards() {
       </div>
 
       <div className="stagger mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {subjects.map((subject, index) => (
-          <div
-            key={subject.name}
-            className="h-full"
-          >
-            <Link
-              to={`/explore?topic=${encodeURIComponent(subject.name)}`}
-              className="subject-card lift group"
-            >
-              <div className="flex items-start justify-between">
-                <span className="subject-index">0{index + 1}</span>
-                <subject.icon className="h-5 w-5 text-faint transition-colors duration-200 group-hover:text-accent" aria-hidden="true" />
-              </div>
-
-              <h3 className="mt-8 font-display text-2xl font-bold tracking-tight">{subject.name}</h3>
-              <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">{subject.desc}</p>
-
-              <span className="subject-cta mt-6">
+        {subjects.map((subject) => (
+          <article key={subject.name} className="subject-card group">
+            <subject.icon className="h-5 w-5 text-accent" aria-hidden="true" />
+            <h3 className="mt-4 font-display text-2xl font-bold tracking-tight">{subject.name}</h3>
+            <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">{subject.desc}</p>
+            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Link to={`/quiz/${encodeURIComponent(subject.name)}?estudo=treino`} className="btn btn-ghost" aria-label={`Praticar ${subject.name}`}>
+                Praticar
+              </Link>
+              <Link to={`/explore?topic=${encodeURIComponent(subject.name)}`} className="subject-cta min-h-11" aria-label={`Explorar ${subject.name}`}>
                 Explorar matéria <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </span>
-            </Link>
-            <Link to={`/quiz/${encodeURIComponent(subject.name)}?estudo=treino`} className="btn btn-ghost mt-3" aria-label={`Praticar ${subject.name}`}>
-              Praticar
-            </Link>
-          </div>
+              </Link>
+            </div>
+          </article>
         ))}
       </div>
     </section>

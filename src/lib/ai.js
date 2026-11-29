@@ -1,4 +1,4 @@
-import { serviceHttpError, serviceNetworkError } from './serviceErrors.js'
+import { serviceHttpError, serviceNetworkError, serviceResponseError } from './serviceErrors.js'
 
 export function cleanAIResponse(text) {
   if (!text) return text
@@ -22,10 +22,15 @@ export async function askAI(messages, options = {}) {
   }
   const system = systemParts.join('\n\n').slice(0, 4000)
   const initialMaxTokens = options.max_tokens || 1024
+  const { signal, timeoutMs = 30000 } = options
 
   const doFetch = async (maxTokens) => {
+    signal?.throwIfAborted()
+    const timeout = AbortSignal.timeout(timeoutMs)
+    const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
     const response = await fetch('/api/chat', {
       method: 'POST',
+      signal: requestSignal,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         messages: rest,
@@ -34,11 +39,20 @@ export async function askAI(messages, options = {}) {
         temperature: options.temperature ?? 0.7,
         model: options.model
       })
-    }).catch(() => { throw serviceNetworkError('IA') })
+    }).catch(() => {
+      signal?.throwIfAborted()
+      throw timeout.aborted ? serviceHttpError('IA', 504) : serviceNetworkError('IA')
+    })
     if (!response.ok) {
-      throw serviceHttpError('IA', response.status)
+      const error = await serviceResponseError('IA', response)
+      signal?.throwIfAborted()
+      throw error
     }
-    const data = await response.json().catch(() => { throw serviceHttpError('IA', 503) })
+    const data = await response.json().catch(() => {
+      signal?.throwIfAborted()
+      throw serviceHttpError('IA', timeout.aborted ? 504 : 503)
+    })
+    signal?.throwIfAborted()
     const choice = data?.choices?.[0]
     if (choice?.finish_reason === 'length') {
       const error = new Error('A resposta foi interrompida antes de terminar. Tente novamente.')
@@ -54,7 +68,7 @@ export async function askAI(messages, options = {}) {
     try {
       return await doFetch(maxTokens)
     } catch (err) {
-      const transient = /temporariamente indisponível|Falha de conexão/.test(String(err?.message || ''))
+      const transient = err?.code === 'network_error' || [500, 502, 503].includes(err?.status)
       if (!transient) throw err
       await new Promise((resolve) => setTimeout(resolve, 800))
       return doFetch(maxTokens)

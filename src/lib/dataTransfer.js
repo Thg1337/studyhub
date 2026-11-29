@@ -1,6 +1,7 @@
 import { getProgress, getStudyEvents, normalizeDailyGoal } from './progress.js'
 import { EXAM_HISTORY_KEY, readExamHistory } from './examStorage.js'
 import { getFavorites } from './favorites.js'
+import { FLASHCARD_KEY, MAX_CARD_BACK, MAX_CARD_FRONT, MAX_FLASHCARDS, readFlashcards } from './flashcards.js'
 import { getAll as getSpaced } from './spaced.js'
 
 const STORAGE_KEYS = {
@@ -8,29 +9,33 @@ const STORAGE_KEYS = {
   events: 'studyhub_study_events',
   favorites: 'studyhub_favorites',
   spaced: 'studyhub_sr',
-  flashcards: 'studyhub_flashcards',
+  flashcards: FLASHCARD_KEY,
   examHistory: EXAM_HISTORY_KEY
 }
 
-function getFlashcards() {
-  try {
-    const cards = JSON.parse(localStorage.getItem(STORAGE_KEYS.flashcards) || '[]')
-    return Array.isArray(cards) ? cards : []
-  } catch { return [] }
-}
-
-export function exportStudyData() {
-  const payload = {
-    version: 1,
-    exportedAt: new Date().toISOString(),
+function getCurrentStudyData() {
+  return {
     progress: getProgress(),
     events: getStudyEvents(),
     favorites: getFavorites(),
     spaced: getSpaced(),
-    flashcards: getFlashcards(),
+    flashcards: readFlashcards(),
     examHistory: readExamHistory()
   }
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+}
+
+export function exportStudyData() {
+  const data = getCurrentStudyData()
+  const payload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    ...data,
+    progress: { flashcardDays: {}, ...data.progress }
+  }
+  const serialized = JSON.stringify(payload)
+  const blob = new Blob([serialized], { type: 'application/json' })
+  if (blob.size > MAX_IMPORT_BYTES) throw new Error(`Os dados excedem o limite de ${MAX_BACKUP_MB} MB do backup.`)
+  normalizeImport(JSON.parse(serialized))
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -38,15 +43,16 @@ export function exportStudyData() {
   document.body.appendChild(a)
   a.click()
   a.remove()
-  URL.revokeObjectURL(url)
+  setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
 function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-const MAX_IMPORT_BYTES = 5 * 1024 * 1024
-const MAX_DATE = Date.UTC(2100, 0, 1)
+const MAX_BACKUP_MB = 10
+const MAX_IMPORT_BYTES = MAX_BACKUP_MB * 1024 * 1024
+const MAX_DATE = 8.64e15
 
 function validDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
@@ -67,10 +73,10 @@ function optionalText(item, key, max, output) {
   if (item[key] !== undefined) output[key] = text(item[key], max)
 }
 
-function optionalFiles(item, key, output) {
+function optionalListOfText(item, key, output, maxLength = 2048) {
   if (item[key] === undefined) return
   if (!Array.isArray(item[key]) || item[key].length > 20) throw new Error('Imagens inválidas no arquivo.')
-  output[key] = item[key].map((value) => value === null ? null : text(value, 2048))
+  output[key] = item[key].map((value) => value === null ? null : text(value, maxLength))
 }
 
 function normalizeQuestion(item, scheduled = false) {
@@ -80,10 +86,10 @@ function normalizeQuestion(item, scheduled = false) {
     throw new Error('Origem de questão inválida no arquivo.')
   }
   const result = { id: text(item.id, 200, true), source }
-  optionalText(item, 'topic', 120, result)
+  optionalText(item, 'topic', 4000, result)
   if (source === 'flashcard') {
-    result.front = text(item.front, 4000, true)
-    result.back = text(item.back, 8000, true)
+    result.front = text(item.front, MAX_CARD_FRONT, true)
+    result.back = text(item.back, MAX_CARD_BACK, true)
   } else {
     result.q = text(item.q, 10000)
     if (!Array.isArray(item.opts) || item.opts.length < 2 || item.opts.length > 8) throw new Error('Alternativas inválidas no arquivo.')
@@ -93,8 +99,26 @@ function normalizeQuestion(item, scheduled = false) {
     optionalText(item, 'subject', 120, result)
     optionalText(item, 'area', 120, result)
     optionalText(item, 'explain', 10000, result)
-    optionalFiles(item, 'files', result)
-    optionalFiles(item, 'altFiles', result)
+    optionalListOfText(item, 'files', result)
+    optionalListOfText(item, 'altFiles', result)
+    optionalListOfText(item, 'fileAlts', result, 4000)
+    optionalListOfText(item, 'altFileAlts', result, 4000)
+    if (item.sourceUrl !== undefined) {
+      const url = new URL(text(item.sourceUrl, 2048, true))
+      if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Link de origem inválido no arquivo.')
+      result.sourceUrl = item.sourceUrl
+    }
+    if (item.questionNumber !== undefined) {
+      if (!Number.isInteger(item.questionNumber) || item.questionNumber < 1 || item.questionNumber > 1000) throw new Error('Número da questão inválido no arquivo.')
+      result.questionNumber = item.questionNumber
+    }
+    if (item.adapted !== undefined) {
+      if (typeof item.adapted !== 'boolean') throw new Error('Origem de questão inválida no arquivo.')
+      result.adapted = item.adapted
+    }
+    if (item.language !== undefined) {
+      result.language = item.language === null ? null : text(item.language, 60, true)
+    }
     if (!result.q.trim() && ![...(result.files || []), ...(result.altFiles || [])].some(Boolean)) {
       throw new Error('Questão sem conteúdo no arquivo.')
     }
@@ -108,7 +132,7 @@ function normalizeQuestion(item, scheduled = false) {
     }
   }
   if (scheduled) {
-    if (!Number.isSafeInteger(item.interval) || item.interval < 1 || item.interval > 36500 ||
+    if (!Number.isSafeInteger(item.interval) || item.interval < 1 ||
       !['again', 'hard', 'good', 'easy'].includes(item.rating) || !validTimestamp(item.nextReview) || typeof item.lastResult !== 'boolean') {
       throw new Error('Revisão inválida no arquivo.')
     }
@@ -121,9 +145,9 @@ function normalizeFlashcard(item) {
   if (!isObject(item)) throw new Error('Flashcard inválido no arquivo.')
   return {
     id: text(item.id, 200, true),
-    topic: text(item.topic, 120, true),
-    front: text(item.front, 4000, true),
-    back: text(item.back, 8000, true)
+    topic: text(item.topic, 4000, true),
+    front: text(item.front, MAX_CARD_FRONT, true),
+    back: text(item.back, MAX_CARD_BACK, true)
   }
 }
 
@@ -150,20 +174,23 @@ function normalizeImport(data) {
   if (!isObject(data) || data.version !== 1 || typeof data.exportedAt !== 'string' ||
     Number.isNaN(Date.parse(data.exportedAt)) || new Date(data.exportedAt).toISOString() !== data.exportedAt ||
     !isObject(data.progress) || !isObject(data.progress.days) ||
+    (data.progress.flashcardDays !== undefined && !isObject(data.progress.flashcardDays)) ||
     !Array.isArray(data.events) || !Array.isArray(data.favorites) || !Array.isArray(data.spaced) ||
     (data.flashcards !== undefined && !Array.isArray(data.flashcards)) ||
     (data.examHistory !== undefined && !Array.isArray(data.examHistory))) {
     throw new Error('Arquivo inválido ou versão não suportada.')
   }
-  const { goal, days } = data.progress
+  const { goal, days, flashcardDays } = data.progress
   const dayEntries = Object.entries(days)
+  const flashcardEntries = Object.entries(flashcardDays || {})
   if (!Number.isFinite(goal) || goal < 1 || goal > 200 || dayEntries.length > 365 ||
+    flashcardEntries.length > 365 ||
     data.events.length > 3000 || data.favorites.length > 100 || data.spaced.length > 300 ||
-    (data.flashcards?.length || 0) > 200 || (data.examHistory?.length || 0) > 20) {
+    (data.flashcards?.length || 0) > MAX_FLASHCARDS || (data.examHistory?.length || 0) > 20) {
     throw new Error('Dados acima do limite permitido.')
   }
-  const safeDays = Object.fromEntries(dayEntries.map(([date, count]) => {
-    if (!validDate(date) || !Number.isSafeInteger(count) || count < 0 || count > 10000) throw new Error('Data ou contagem inválida no arquivo.')
+  const normalizeDays = (entries) => Object.fromEntries(entries.map(([date, count]) => {
+    if (!validDate(date) || !Number.isSafeInteger(count) || count < 0) throw new Error('Data ou contagem inválida no arquivo.')
     return [date, count]
   }))
   const events = data.events.map((event) => {
@@ -176,7 +203,11 @@ function normalizeImport(data) {
     return { at: event.at, subject, correct: event.correct, source: text(event.source, 60, true), durationMs: event.durationMs }
   })
   return {
-    progress: { goal: normalizeDailyGoal(goal), days: safeDays },
+    progress: {
+      goal: normalizeDailyGoal(goal),
+      days: normalizeDays(dayEntries),
+      ...(flashcardDays === undefined ? {} : { flashcardDays: normalizeDays(flashcardEntries) })
+    },
     events,
     favorites: data.favorites.map((item) => normalizeQuestion(item)),
     spaced: data.spaced.map((item) => normalizeQuestion(item, true)),
@@ -185,11 +216,11 @@ function normalizeImport(data) {
   }
 }
 
-export async function importStudyData(file) {
+export async function prepareStudyImport(file) {
   if (!file || typeof file.name !== 'string' || !file.name.toLowerCase().endsWith('.json') ||
     !Number.isSafeInteger(file.size) || file.size < 1 || file.size > MAX_IMPORT_BYTES ||
     !['', 'application/json', 'text/json', 'text/plain'].includes(file.type) || typeof file.text !== 'function') {
-    throw new Error('Selecione um arquivo JSON de até 5 MB.')
+    throw new Error(`Selecione um arquivo JSON de até ${MAX_BACKUP_MB} MB.`)
   }
   let data
   try {
@@ -198,15 +229,53 @@ export async function importStudyData(file) {
     throw new Error('Arquivo JSON inválido ou ilegível.')
   }
   const normalized = normalizeImport(data)
+  const snapshot = Object.entries(STORAGE_KEYS).filter(([name]) => normalized[name] !== undefined)
+    .map(([, key]) => [key, localStorage.getItem(key)])
+  const current = getCurrentStudyData()
+  const sections = [
+    { label: 'Meta diária de questões', current: current.progress.goal, incoming: normalized.progress.goal },
+    { label: 'Dias com questões registradas', current: Object.keys(current.progress.days).length, incoming: Object.keys(normalized.progress.days).length },
+    { label: 'Dias com flashcards revisados', current: Object.keys(current.progress.flashcardDays || {}).length,
+      incoming: normalized.progress.flashcardDays === undefined ? null : Object.keys(normalized.progress.flashcardDays).length },
+    ...[
+      ['events', 'Respostas registradas'],
+      ['favorites', 'Favoritas'],
+      ['spaced', 'Itens na fila de revisão'],
+      ['flashcards', 'Flashcards'],
+      ['examHistory', 'Simulados no histórico']
+    ].map(([name, label]) => ({ label, current: current[name].length, incoming: normalized[name]?.length ?? null }))
+  ]
+  return {
+    exportedAt: data.exportedAt,
+    sections,
+    apply() {
+      if (snapshot.some(([key, value]) => localStorage.getItem(key) !== value)) {
+        throw new Error('Os dados locais mudaram desde a prévia. Selecione o arquivo novamente.')
+      }
+      if (normalized.progress.flashcardDays === undefined) {
+        const { flashcardDays } = getProgress()
+        if (flashcardDays !== undefined) {
+          return saveStudyImport({ ...normalized, progress: { ...normalized.progress, flashcardDays } })
+        }
+      }
+      return saveStudyImport(normalized)
+    }
+  }
+}
+
+function saveStudyImport(normalized) {
   const entries = Object.entries(STORAGE_KEYS)
     .filter(([name]) => normalized[name] !== undefined)
     .map(([name, key]) => [key, JSON.stringify(normalized[name])])
-  let previous
+  const previous = []
   try {
-    previous = entries.map(([key]) => [key, localStorage.getItem(key)])
-    for (const [key, value] of entries) localStorage.setItem(key, value)
+    for (const [key, value] of entries) {
+      const original = localStorage.getItem(key)
+      localStorage.setItem(key, value)
+      previous.push([key, original])
+    }
   } catch {
-    if (previous) for (const [key, value] of previous) {
+    for (const [key, value] of previous.reverse()) {
       try {
         if (value === null) localStorage.removeItem(key)
         else localStorage.setItem(key, value)
@@ -215,4 +284,9 @@ export async function importStudyData(file) {
     throw new Error('Não foi possível salvar os dados neste navegador.')
   }
   return true
+}
+
+export async function importStudyData(file) {
+  const prepared = await prepareStudyImport(file)
+  return prepared.apply()
 }

@@ -1,12 +1,12 @@
 import React from 'react'
-import { ArrowRight, Check, Flame, Play } from 'lucide-react'
+import { ArrowRight, Check, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { readExamDraft } from '../lib/examStorage.js'
-import { readQuizDraft, reviewQuestions } from '../lib/studySession.js'
+import { readQuizDraft, reviewQuestions } from '../lib/studyDraft.js'
 
 const facts = [
-  ['180 questões', '1 simulado completo'],
-  ['5h30', 'no ritmo do ENEM'],
+  ['Simulados por dia', '1º e 2º dia do ENEM'],
+  ['Até 180 questões', 'no simulado de treino'],
   ['100% gratuito', 'sem cadastro']
 ]
 
@@ -26,13 +26,12 @@ function QuestionPreview() {
             <span className="preview-dots" aria-hidden="true"><i /><i /><i /></span>
             Prática · Matemática
           </span>
-          <span className="preview-live"><i aria-hidden="true" /> ao vivo</span>
+          <span className="text-faint">Exemplo</span>
         </div>
 
         <div className="p-5 sm:p-6">
           <div className="flex items-center justify-between text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-faint">
-            <span>Questão 07 / 20</span>
-            <span className="inline-flex items-center gap-1.5 text-muted"><Flame className="h-3.5 w-3.5 text-accent" /> 7 dias</span>
+            <span>Questão comentada</span>
           </div>
 
           <p className="mt-4 text-[0.95rem] leading-relaxed text-fg">
@@ -58,10 +57,6 @@ function QuestionPreview() {
               25% de 120 = 30. Somando ao valor original: 120 + 30 = R$ 150,00.
             </p>
           </div>
-
-          <div className="mt-4 h-1 overflow-hidden rounded-full bg-[var(--line)]">
-            <div className="h-full w-[35%] rounded-full bg-neon-cyan" />
-          </div>
         </div>
       </div>
 
@@ -74,11 +69,11 @@ export default function Hero() {
   const draft = readQuizDraft()
   const due = reviewQuestions().length
   const next = exam ? { to: '/simulados', label: 'Continuar simulado' }
-    : draft ? { to: '/quiz/Matemática?estudo=continuar', label: 'Continuar de onde parei' }
+    : draft ? { to: '/quiz/Matemática?estudo=continuar', label: 'Continuar meu treino' }
     : due ? { to: '/quiz/Matemática?estudo=revisao', label: `Revisar ${due} ${due === 1 ? 'questão' : 'questões'}` }
-    : { to: '/quiz/Matemática?estudo=treino', label: 'Treinar com questões do ENEM' }
+    : { to: '/quiz/Matemática?estudo=treino', label: 'Praticar questões do ENEM' }
   return (
-    <section className="relative overflow-hidden pb-20 pt-32 lg:flex lg:min-h-[100svh] lg:items-center lg:pb-16 lg:pt-36">
+    <section className="relative overflow-hidden pb-12 pt-28 sm:pb-16 lg:pt-36">
       <div className="hero-glow" aria-hidden="true" />
       <div className="hero-grid" aria-hidden="true" />
 
@@ -102,12 +97,11 @@ export default function Hero() {
           </p>
 
           <div className="reveal mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center" style={{ '--reveal-delay': '280ms' }}>
-            <Link to={next.to} aria-label={`Estudar agora: ${next.label}`} className="btn btn-primary w-full sm:w-auto">
-              Estudar agora <ArrowRight className="h-4 w-4" />
-              <span className="text-xs opacity-80">{next.label}</span>
+            <Link to={next.to} className="btn btn-primary !whitespace-normal w-full sm:w-auto">
+              {next.label} <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
-            <Link to="/quiz/Matemática" className="btn btn-ghost w-full sm:w-auto">
-              <Play className="h-3.5 w-3.5" /> Praticar Matemática
+            <Link to="/quiz/Geral?estudo=gerar" className="btn btn-ghost w-full sm:w-auto">
+              <Sparkles className="h-4 w-4" aria-hidden="true" /> Gerar questões com IA
             </Link>
           </div>
 

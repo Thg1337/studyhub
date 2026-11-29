@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { exportStudyData, importStudyData } from '../src/lib/dataTransfer.js'
+import { exportStudyData, importStudyData, prepareStudyImport } from '../src/lib/dataTransfer.js'
 
 const keys = ['studyhub_daily_progress', 'studyhub_study_events', 'studyhub_favorites', 'studyhub_sr']
 const flashcardsKey = 'studyhub_flashcards'
@@ -96,8 +96,8 @@ test('aceita uma questão de simulado cujo enunciado está em imagem', async () 
 test('recusa arquivo grande ou de outro tipo antes da leitura', async () => {
   const values = storage()
   let read = false
-  const oversized = { name: 'dados.json', type: 'application/json', size: 5 * 1024 * 1024 + 1, text: async () => { read = true; return '{}' } }
-  await assert.rejects(importStudyData(oversized), /5 MB/)
+  const oversized = { name: 'dados.json', type: 'application/json', size: 10 * 1024 * 1024 + 1, text: async () => { read = true; return '{}' } }
+  await assert.rejects(importStudyData(oversized), /10 MB/)
   await assert.rejects(importStudyData(new File(['{}'], 'dados.txt', { type: 'text/plain' })), /JSON/)
   assert.equal(read, false)
   assert.equal(values.size, 0)
@@ -133,4 +133,27 @@ test('preserva os dados anteriores se a gravação falhar', async () => {
   }
   await assert.rejects(importStudyData(file(backup({ flashcards: [card] }))), /salvar/)
   assert.deepEqual([...values.entries()], allKeys.map((key) => [key, `old:${key}`]))
+})
+
+test('mostra a prévia sem gravar e preserva campos de questões com imagens', async () => {
+  const olderGoal = { goal: 30, days: {}, flashcardDays: { '2026-11-23': 1 } }
+  const values = storage({ [keys[0]]: JSON.stringify(olderGoal), [flashcardsKey]: JSON.stringify([card]) })
+  const question = { ...backup().favorites[0], sourceUrl: 'https://www.gov.br/inep', questionNumber: 4,
+    fileAlts: ['Descrição da ilustração'], altFileAlts: [null, 'Descrição da alternativa'], adapted: true, language: null }
+  const prepared = await prepareStudyImport(file(backup({ favorites: [question] })))
+  assert.equal(JSON.parse(values.get(keys[0])).goal, 30)
+  assert.equal(values.get(keys[2]), undefined)
+  assert.deepEqual(prepared.sections.find(({ label }) => label === 'Flashcards'), { label: 'Flashcards', current: 1, incoming: null })
+  assert.equal(prepared.apply(), true)
+  assert.deepEqual(JSON.parse(values.get(keys[2])), [question])
+  assert.deepEqual(JSON.parse(values.get(keys[0])).flashcardDays, olderGoal.flashcardDays)
+})
+
+test('não substitui dados atualizados depois da prévia', async () => {
+  const values = storage()
+  const prepared = await prepareStudyImport(file(backup()))
+  values.set(keys[0], JSON.stringify({ goal: 31, days: {} }))
+  assert.throws(() => prepared.apply(), /mudaram desde a prévia/)
+  assert.equal(JSON.parse(values.get(keys[0])).goal, 31)
+  assert.equal(values.get(keys[2]), undefined)
 })

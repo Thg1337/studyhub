@@ -2,14 +2,15 @@ import { useEffect, useRef } from 'react'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-export default function useModalFocus(open, dialogRef, initialRef, onClose) {
+export default function useModalFocus(open, dialogRef, initialRef, onClose, returnFocusTo) {
   const closeRef = useRef(onClose)
   closeRef.current = onClose
 
   useEffect(() => {
     if (!open) return
-    const previousFocus = document.activeElement
+    const previousFocus = returnFocusTo || document.activeElement
     const dialog = dialogRef.current
+    if (!dialog) return
     initialRef.current?.focus()
 
     const onKeyDown = (event) => {
@@ -41,8 +42,8 @@ export default function useModalFocus(open, dialogRef, initialRef, onClose) {
     document.addEventListener('keydown', onKeyDown, true)
     return () => {
       document.removeEventListener('keydown', onKeyDown, true)
-      if (previousFocus?.isConnected) previousFocus.focus()
-      else {
+      if (previousFocus?.isConnected && previousFocus !== document.body) previousFocus.focus()
+      if (document.activeElement === document.body || dialog.contains(document.activeElement)) {
         const title = document.querySelector('main h1')
         if (title) {
           title.tabIndex = -1
@@ -50,5 +51,5 @@ export default function useModalFocus(open, dialogRef, initialRef, onClose) {
         }
       }
     }
-  }, [open, dialogRef, initialRef])
+  }, [open, dialogRef, initialRef, returnFocusTo])
 }

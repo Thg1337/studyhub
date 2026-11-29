@@ -9,6 +9,9 @@ As funções em `api/` atendem o tutor de IA e a busca de vídeos. As questões 
 | `GROQ_API_KEY` | Autentica o servidor na API da Groq | `POST /api/chat` |
 | `YOUTUBE_API_KEY` | Autentica o servidor na YouTube Data API | `GET /api/youtube` |
 | `ALLOWED_ORIGIN` | Lista opcional de origens adicionais, separadas por vírgula | Chamadas de outras origens em produção |
+| `CHAT_DAILY_REQUEST_LIMIT` | Teto compartilhado opcional de solicitações diárias à Groq | Cota diária do tutor |
+| `YOUTUBE_DAILY_REQUEST_LIMIT` | Teto compartilhado opcional de buscas diárias ao YouTube | Cota diária de vídeos |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Conexão com o contador Redis | Qualquer teto diário compartilhado ativo |
 
 Configure as chaves nas variáveis de ambiente do projeto que executa as funções. Não use prefixo `VITE_` nem coloque chaves no código do frontend: variáveis com esse prefixo são incluídas no bundle do navegador. Se uma chave estiver ausente, somente a rota correspondente retorna HTTP 500 com uma mensagem de configuração.
 
@@ -45,7 +48,9 @@ Parâmetros de consulta: `q` é obrigatório e limitado aos primeiros 200 caract
 
 Exemplo: `/api/youtube?q=fotoss%C3%ADntese&maxResults=6`.
 
-Resultados de buscas bem-sucedidas são reutilizados por até cinco minutos na mesma instância. O cache mantém até 100 entradas.
+O navegador e a instância reutilizam buscas bem-sucedidas por até cinco minutos. A instância compartilha a mesma consulta entre requisições simultâneas e guarda até 100 buscas. Se o provedor estiver indisponível ou limitado, uma busca anterior pode ser exibida por até uma hora a partir da consulta original.
+
+Configure `YOUTUBE_DAILY_REQUEST_LIMIT` com um inteiro positivo para ativar o orçamento compartilhado de buscas usando as mesmas variáveis Redis da IA. Apenas consultas feitas ao provedor contam para esse teto. O contador de vídeo reinicia à meia-noite do horário do Pacífico, assim como a cota do YouTube. [Documentação da cota do YouTube](https://developers.google.com/youtube/data/determine_quota_cost)
 
 ## Respostas de erro
 
@@ -54,10 +59,12 @@ Resultados de buscas bem-sucedidas são reutilizados por até cinco minutos na m
 | 400 | Entrada inválida, termo de busca ausente ou modelo não permitido |
 | 403 | Origem não permitida em produção |
 | 405 | Método HTTP incorreto |
-| 429 | Limite diário de IA, do provedor ou da proteção da plataforma |
+| 429 | Limite diário de IA ou vídeo, limite do provedor ou da proteção da plataforma |
 | 500 | Chave ausente ou erro interno da função |
 | 502 | Falha do provedor |
 | 503 | Contador do teto diário indisponível |
 | 504 | Tempo esgotado ao consultar o provedor |
 
-As funções retornam JSON com a propriedade `error` e usam mensagens próprias para falhas do provedor. Uma resposta gerada pela proteção da plataforma, como um 429, pode ter outro formato.
+As funções retornam JSON com a propriedade `error`. Nos casos de cota, retornam também `code` com `chat_daily_limit`, `youtube_daily_limit`, `chat_provider_rate_limit` ou `youtube_provider_rate_limit`. A resposta de cota diária inclui `Retry-After` com o horário de reinício. A resposta de limite do provedor repassa esse cabeçalho quando disponível. Uma resposta gerada pela plataforma pode ter outro formato.
+
+Em produção, as integrações registram eventos `studyhub.provider` com serviço, código HTTP, resultado e duração. Os logs contêm os resultados e tempos do provedor, sem registrar termos de busca, conversas ou chaves.

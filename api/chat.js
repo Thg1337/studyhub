@@ -1,5 +1,6 @@
 import { createOriginChecker } from './_origin.js'
-import { reserveChatRequest } from './_usageBudget.js'
+import { nextDailyReset, reserveChatRequest } from './_usageBudget.js'
+import { reportProvider, sendProviderError } from './_provider.js'
 
 const isAllowedOrigin = createOriginChecker()
 
@@ -52,14 +53,18 @@ export default async function handler(req, res) {
   const temperature = Number.isFinite(requestedTemperature)
     ? Math.min(2, Math.max(0, requestedTemperature))
     : 0.7
-  const max_tokens = Math.min(3000, Math.max(1, Number(body.max_tokens) || 1024))
+  const max_tokens = Math.min(3000, Math.max(1, Math.trunc(Number(body.max_tokens)) || 1024))
 
-  const budget = await reserveChatRequest()
-  if (budget === 'limited' || budget === 'unavailable') {
-    res.status(budget === 'limited' ? 429 : 503).json({
-      error: budget === 'limited' ? 'Limite diário da IA atingido' : 'IA temporariamente indisponível'
-    })
-    return
+  const startedAt = Date.now()
+  const now = new Date(startedAt)
+  const budget = await reserveChatRequest(process.env, now)
+  if (budget === 'limited') {
+    reportProvider('chat', startedAt, 429, 'chat_daily_limit')
+    return sendProviderError(res, 429, 'chat_daily_limit', 'Limite diário da IA atingido', nextDailyReset(now, 'chat').toUTCString())
+  }
+  if (budget === 'unavailable') {
+    reportProvider('chat', startedAt, 503, 'budget_unavailable')
+    return sendProviderError(res, 503, 'budget_unavailable', 'IA temporariamente indisponível')
   }
 
   const controller = new AbortController()
@@ -75,19 +80,28 @@ export default async function handler(req, res) {
       signal: controller.signal
     })
 
-    const data = await r.json().catch(() => ({}))
-    if (!r.ok) {
-      const error = r.status === 429 ? 'Limite de uso da IA atingido' : 'Falha no provedor de IA'
-      res.status(r.status === 429 ? 429 : 502).json({ error })
-      return
+    if (r.status === 429) {
+      reportProvider('chat', startedAt, 429, 'chat_provider_rate_limit')
+      return sendProviderError(res, 429, 'chat_provider_rate_limit', 'Limite de uso da IA atingido', r.headers?.get?.('Retry-After'))
     }
-    res.status(200).json(data)
+    if (!r.ok) {
+      reportProvider('chat', startedAt, 502, 'provider_error')
+      return sendProviderError(res, 502, 'provider_error', 'Falha no provedor de IA')
+    }
+    const data = await r.json()
+    if (!Array.isArray(data?.choices)) {
+      reportProvider('chat', startedAt, 502, 'provider_payload')
+      return sendProviderError(res, 502, 'provider_payload', 'Resposta inválida do provedor de IA')
+    }
+    reportProvider('chat', startedAt, 200, 'ok')
+    return res.status(200).json(data)
   } catch (e) {
     if (e?.name === 'AbortError') {
-      res.status(504).json({ error: 'Tempo esgotado ao consultar a IA' })
-      return
+      reportProvider('chat', startedAt, 504, 'provider_timeout')
+      return sendProviderError(res, 504, 'provider_timeout', 'Tempo esgotado ao consultar a IA')
     }
-    res.status(500).json({ error: 'Erro interno do servidor' })
+    reportProvider('chat', startedAt, 502, 'provider_error')
+    return sendProviderError(res, 502, 'provider_error', 'Falha no provedor de IA')
   } finally {
     clearTimeout(timeout)
   }
