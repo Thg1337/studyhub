@@ -44,19 +44,31 @@ test('gera a Prática com questões distintas e gabaritos confirmados', async ({
     [repeated, practice],
     [{ index: 0, correct: 3, explain: 'Mal modifica o verbo dormir e é o oposto de bem.' }]
   ]
+  const topic = 'Diferença entre mal e mau'
+  const classifications = []
   const requests = []
   await page.route('**/api/chat', async (route) => {
-    requests.push(JSON.parse(route.request().postDataJSON().messages[0].content))
-    const content = JSON.stringify(responses[requests.length - 1])
+    const { system, messages } = route.request().postDataJSON()
+    let reply
+    if (system.startsWith('Classifique o assunto')) {
+      classifications.push(messages[0].content)
+      reply = { subject: 'Português' }
+    } else {
+      requests.push(JSON.parse(messages[0].content))
+      reply = responses[requests.length - 1]
+    }
+    const content = JSON.stringify(reply)
     await route.fulfill({ json: { choices: [{ finish_reason: 'stop', message: { content } }] } })
   })
   await page.goto('/quiz/Matem%C3%A1tica')
-  await page.getByRole('textbox', { name: 'Assunto', exact: true }).fill('Diferença entre mal e mau')
+  await page.getByRole('textbox', { name: 'Assunto', exact: true }).fill(topic)
   await page.getByLabel('Quantidade de questões').selectOption('3')
   await page.getByRole('button', { name: 'Gerar questões' }).click()
 
   await expect(page.getByText('Questão 1 de 2')).toBeVisible()
   await expect(page.getByText(/Foi possível confirmar 2 de 3 questões/)).toBeVisible()
+  expect(classifications).toEqual([topic])
+  expect(requests).toHaveLength(4)
   expect(requests[1]).toEqual([distinction, wrongKey].map(({ q, opts }) => ({ q, opts })))
   expect(requests[2]).toMatchObject({ quantidade: 2, enunciadosJaAceitos: [distinction.q] })
   expect(requests[3]).toEqual([{ q: practice.q, opts: practice.opts }])

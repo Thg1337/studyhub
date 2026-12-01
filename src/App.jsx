@@ -162,7 +162,8 @@ export default function App() {
   const chatTrigger = useRef(null)
   // Mantém a página atual visível enquanto o código da próxima rota carrega.
   const requestedLocation = useLocation()
-  const location = useDeferredValue(requestedLocation)
+  const deferredLocation = useDeferredValue(requestedLocation)
+  const location = requestedLocation.pathname === deferredLocation.pathname ? requestedLocation : deferredLocation
   const contentRef = useRef(null)
   const previousPath = useRef(location.pathname)
   const [hasNavigated, setHasNavigated] = useState(false)

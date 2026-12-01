@@ -49,7 +49,11 @@ test('retoma treino e revisão separadamente e protege rascunho do mesmo tipo', 
   await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Prática', exact: true }).click()
   await expect(page).toHaveURL(new RegExp(practiceRoute + '$'))
   await page.goBack()
-  await expect(page.getByText('Enunciado de prática 1', { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(practiceRoute + '?estudo=continuar-pratica')
+  const restored = page.getByRole('article', { name: 'Questão atual' })
+  await expect(restored).toBeFocused()
+  await expect(restored.getByText('Enunciado de prática 1', { exact: true })).toBeVisible()
+  await expect(restored.getByText('Correto!', { exact: true })).toBeVisible()
 })
 
 test('avisa sobre questões em branco e permite voltar ou responder após a correção', async ({ page }) => {

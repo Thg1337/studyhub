@@ -14,7 +14,7 @@ test('serves route-specific metadata before JavaScript and returns an actual 404
   expect(missing.status()).toBe(404)
   await expect(page.getByRole('heading', { name: 'Página não encontrada' })).toBeVisible()
   await page.getByRole('link', { name: 'Voltar ao início' }).click()
-  await expect(page.getByRole('heading', { name: /Estude mais rápido/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Pratique\. Entenda\./ })).toBeVisible()
 })
 
 test('keeps navigation available after a route chunk fails and recovers on reload', async ({ page }) => {
@@ -102,5 +102,5 @@ test('going back from an open tutor restores focus on the destination page', asy
   await expect(tutor.getByRole('button', { name: 'Fechar tutor IA' })).toBeFocused()
   await page.goBack()
   await expect(tutor).toBeHidden()
-  await expect(page.getByRole('heading', { name: /Estude mais rápido/ })).toBeFocused()
+  await expect(page.getByRole('heading', { name: /^Pratique\. Entenda\./ })).toBeFocused()
 })
