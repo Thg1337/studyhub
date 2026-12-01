@@ -1,12 +1,14 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { motion, AnimatePresence, useIsPresent, useReducedMotion } from 'framer-motion'
 import { Sparkles, Menu, X, Sun, Moon, ArrowUpRight, Pencil } from 'lucide-react'
 import { useTheme } from './ThemeToggle.jsx'
 
+const practicePath = '/quiz/Matemática'
+
 const links = [
   { to: '/', label: 'Início' },
-  { to: '/quiz/Matemática', label: 'Prática' },
+  { to: practicePath, label: 'Prática' },
   { to: '/simulados', label: 'Simulados' },
   { to: '/explore', label: 'Explorar' },
   { to: '/flashcards', label: 'Flashcards' },
@@ -14,19 +16,24 @@ const links = [
   { to: '/progresso', label: 'Progresso' }
 ]
 
-export default function Navbar({ currentLocation, onOpenChat, onPreloadRoute, scratchpadOpen, onToggleScratchpad }) {
+function navSection(path) {
+  const normalized = path?.replace(/\/+$/, '').toLowerCase() || '/'
+  return normalized.startsWith('/quiz/') ? practicePath : normalized
+}
+
+function MobileSheet(props) {
+  const isPresent = useIsPresent()
+  return <motion.div {...props} inert={isPresent ? undefined : ''} aria-hidden={isPresent ? undefined : true} />
+}
+
+export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreloadRoute, scratchpadOpen, onToggleScratchpad }) {
   const [open, setOpen] = React.useState(false)
-  const [navigation, setNavigation] = React.useState(null)
   const menuButton = React.useRef(null)
   const reduceMotion = useReducedMotion()
-  const pending = navigation?.fromKey === currentLocation.key ? navigation.to : null
-  React.useEffect(() => {
-    setNavigation((request) => request?.fromKey === currentLocation.key ? request : null)
-  }, [currentLocation.key])
   const { theme, toggle } = useTheme()
-  const isActive = (to) => to === '/quiz/Matemática'
-    ? currentLocation.pathname.startsWith('/quiz/')
-    : currentLocation.pathname === to
+  const activeSection = navSection(currentPath)
+  const pendingSection = pendingPath && navSection(pendingPath)
+  const isActive = (to) => to === activeSection
 
   function handleMenuKey(event) {
     if (!open || event.key !== 'Escape') return
@@ -35,18 +42,16 @@ export default function Navbar({ currentLocation, onOpenChat, onPreloadRoute, sc
     menuButton.current?.focus()
   }
 
-  function showNavigation(event, to) {
+  function closeMenuOnNavigation(event) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-    const samePath = currentLocation.pathname === to || currentLocation.pathname === encodeURI(to)
-    setNavigation(samePath ? null : { fromKey: currentLocation.key, to })
     setOpen(false)
   }
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50" onKeyDown={handleMenuKey}>
+    <motion.header layoutRoot className="fixed inset-x-0 top-0 z-50" onKeyDown={handleMenuKey}>
       <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 sm:py-4">
-        <div className="glass-strong flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5 sm:px-5 sm:py-3">
-          <Link to="/" onClick={(event) => showNavigation(event, '/')} className="group flex items-center gap-2.5" aria-label="StudyHub — início">
+        <div className="glass-strong relative flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5 sm:px-5 sm:py-3">
+          <Link to="/" onClick={closeMenuOnNavigation} className="group flex items-center gap-2.5" aria-label="StudyHub — início">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-neon-cyan text-ink-950 transition-transform duration-200 group-hover:-rotate-6">
               <Sparkles className="h-4 w-4" />
             </span>
@@ -59,13 +64,20 @@ export default function Navbar({ currentLocation, onOpenChat, onPreloadRoute, sc
                 key={link.to}
                 to={link.to}
                 data-active={isActive(link.to)}
-                className={`nav-link ${pending === link.to ? '!text-accent' : ''}`}
-                onClick={(event) => showNavigation(event, link.to)}
+                data-pending={pendingSection === link.to ? 'true' : undefined}
+                className="nav-link"
+                onClick={closeMenuOnNavigation}
                 onMouseEnter={() => onPreloadRoute?.(link.to)}
                 onFocus={() => onPreloadRoute?.(link.to)}
                 aria-current={isActive(link.to) ? 'page' : undefined}
               >
                 {link.label}
+                {isActive(link.to) && <motion.span
+                  aria-hidden="true"
+                  className="nav-active-indicator"
+                  layoutId={reduceMotion ? undefined : 'primary-nav-indicator'}
+                  transition={{ layout: { duration: 0.21, ease: [0.2, 0.85, 0.25, 1] } }}
+                />}
               </Link>
             ))}
           </nav>
@@ -95,21 +107,22 @@ export default function Navbar({ currentLocation, onOpenChat, onPreloadRoute, sc
             <button
               type="button"
               ref={menuButton}
-              className={`relative flex h-9 w-9 items-center justify-center rounded-full border border-line text-fg lg:hidden ${pending ? 'border-accent/50' : ''}`}
+              className={`relative flex h-9 w-9 items-center justify-center rounded-full border border-line text-fg lg:hidden ${pendingPath ? 'border-accent/50' : ''}`}
               onClick={() => setOpen(!open)}
               aria-expanded={open}
               aria-controls={open ? 'menu-mobile' : undefined}
               aria-label={open ? 'Fechar menu' : 'Abrir menu'}
             >
               {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-              {pending && <span aria-hidden="true" className="absolute right-0 top-0 h-2 w-2 rounded-full bg-accent" />}
+              {pendingPath && <span aria-hidden="true" className="absolute right-0 top-0 h-2 w-2 rounded-full bg-accent" />}
             </button>
           </div>
+          {pendingPath && <span className="nav-loading" aria-hidden="true" />}
         </div>
 
         <AnimatePresence>
           {open && (
-            <motion.div
+            <MobileSheet
               id="menu-mobile"
               initial={reduceMotion ? false : { opacity: 0, y: -8, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -122,11 +135,12 @@ export default function Navbar({ currentLocation, onOpenChat, onPreloadRoute, sc
                   <Link
                     key={link.to}
                     to={link.to}
-                    onClick={(event) => showNavigation(event, link.to)}
+                    onClick={closeMenuOnNavigation}
                     onMouseEnter={() => onPreloadRoute?.(link.to)}
                     onFocus={() => onPreloadRoute?.(link.to)}
                     aria-current={isActive(link.to) ? 'page' : undefined}
-                    className={`flex items-center justify-between rounded-xl px-4 py-3 text-sm transition-colors duration-150 hover:bg-surface hover:text-fg ${pending === link.to ? 'bg-surface text-accent' : 'text-muted'}`}
+                    data-pending={pendingSection === link.to ? 'true' : undefined}
+                    className="nav-sheet-link flex items-center justify-between rounded-xl px-4 py-3 text-sm transition-colors duration-150"
                   >
                     {link.label}
                     <ArrowUpRight className="h-3.5 w-3.5 text-faint" />
@@ -142,10 +156,10 @@ export default function Navbar({ currentLocation, onOpenChat, onPreloadRoute, sc
                   <Sparkles className="h-4 w-4" /> Abrir tutor IA
                 </button>
               </div>
-            </motion.div>
+            </MobileSheet>
           )}
         </AnimatePresence>
       </div>
-    </header>
+    </motion.header>
   )
 }

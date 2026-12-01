@@ -53,3 +53,45 @@ test('oferece os cadernos completos e a seleção recente sem depender da API', 
   await expect(page.getByText('Questão 1 de 5 · Matemática · ENEM 2026 · Adaptada')).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'inclui questões adaptadas' })).toBeVisible()
 })
+
+test('retoma o simulado após fechar a aba e reabre o gabarito concluído sem contar respostas de novo', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 640 })
+  await page.addInitScript(() => {
+    sessionStorage.setItem('studyhub_exam_draft', JSON.stringify({
+      version: 1,
+      questions: ['a', 'b'].map((id) => ({
+        id, year: 2023, area: 'Matemática', q: 'Pergunta ' + id,
+        opts: ['Primeira', 'Segunda', 'Terceira', 'Quarta', 'Quinta'], correct: 0
+      })),
+      current: 0, answers: {}, yearsUsed: ['2023'], selectedDisciplines: ['matematica'], timerOn: false
+    }))
+  })
+  await page.goto('/simulados')
+  await page.getByRole('button', { name: /A\s+Primeira/ }).click()
+  await page.getByRole('button', { name: 'Próxima questão' }).click()
+  await expect(page.getByText(/Questão 2 de 2/)).toBeVisible()
+  await page.getByRole('button', { name: 'Sair e retomar depois' }).click()
+  const pauseHeading = page.getByRole('heading', { name: 'Simulado em andamento' })
+  await expect(pauseHeading).toBeFocused()
+  await expect.poll(() => pauseHeading.evaluate((heading) => {
+    const rect = heading.getBoundingClientRect()
+    return rect.top >= document.querySelector('header').getBoundingClientRect().bottom && rect.bottom <= innerHeight
+  })).toBe(true)
+  await page.close()
+
+  const resumed = await context.newPage()
+  await resumed.goto('/simulados')
+  await expect(resumed.getByRole('heading', { name: 'Simulado em andamento' })).toBeVisible()
+  await expect(resumed.getByText(/1 de 2 respondidas/)).toBeVisible()
+  await resumed.getByRole('button', { name: 'Retomar simulado' }).click()
+  await expect(resumed.getByText(/Questão 2 de 2/)).toBeVisible()
+  await resumed.getByRole('button', { name: /B\s+Segunda/ }).click()
+  await resumed.getByRole('button', { name: 'Finalizar e corrigir' }).click()
+  await expect(resumed.getByRole('heading', { name: 'Resultado do simulado' })).toBeVisible()
+
+  await resumed.reload()
+  await resumed.getByRole('button', { name: /Rever gabarito/ }).click()
+  await resumed.getByText('Questão 2 · Matemática · Incorreta').click()
+  await expect(resumed.getByText(/Sua resposta: B · Gabarito: A/)).toBeVisible()
+  expect(await resumed.evaluate(() => JSON.parse(localStorage.getItem('studyhub_study_events')).length)).toBe(2)
+})

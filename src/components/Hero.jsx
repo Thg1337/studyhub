@@ -2,7 +2,7 @@ import React from 'react'
 import { ArrowRight, Check, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { readExamDraft } from '../lib/examStorage.js'
-import { readQuizDraft, reviewQuestions } from '../lib/studyDraft.js'
+import { readQuizDrafts, reviewQuestions } from '../lib/studyDraft.js'
 
 const facts = [
   ['Simulados por dia', '1º e 2º dia do ENEM'],
@@ -66,10 +66,11 @@ function QuestionPreview() {
 
 export default function Hero() {
   const exam = readExamDraft()
-  const draft = readQuizDraft()
+  const { practice, review } = readQuizDrafts()
   const due = reviewQuestions().length
   const next = exam ? { to: '/simulados', label: 'Continuar simulado' }
-    : draft ? { to: '/quiz/Matemática?estudo=continuar', label: 'Continuar meu treino' }
+    : practice ? { to: '/quiz/Geral?estudo=continuar-pratica', label: 'Continuar meu treino' }
+    : review ? { to: '/quiz/Geral?estudo=continuar-revisao', label: 'Continuar minha revisão' }
     : due ? { to: '/quiz/Matemática?estudo=revisao', label: `Revisar ${due} ${due === 1 ? 'questão' : 'questões'}` }
     : { to: '/quiz/Matemática?estudo=treino', label: 'Praticar questões do ENEM' }
   return (
@@ -100,6 +101,7 @@ export default function Hero() {
             <Link to={next.to} className="btn btn-primary !whitespace-normal w-full sm:w-auto">
               {next.label} <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
+            {!exam && !practice && !review && !due && <a href="#materias" className="btn btn-ghost w-full sm:w-auto">Escolher matéria</a>}
             <Link to="/quiz/Geral?estudo=gerar" className="btn btn-ghost w-full sm:w-auto">
               <Sparkles className="h-4 w-4" aria-hidden="true" /> Gerar questões com IA
             </Link>

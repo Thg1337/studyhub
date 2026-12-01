@@ -34,3 +34,16 @@ test('revisões de flashcards entram na sequência e têm um contador separado d
   assert.equal(todayCount(answered), 3)
   assert.equal(todayFlashcardCount(answered), 1)
 })
+
+test('uma fila grande de acertos futuros não apaga flashcards, erros ou questões vencidas', () => {
+  memory.set('studyhub_sr', JSON.stringify([{ id: 'due', source: 'quiz', nextReview: Date.now() - 1, lastResult: true }]))
+  recordResult({ id: 'flashcard', source: 'flashcard' }, true)
+  recordResult({ id: 'missed', source: 'simulado' }, false)
+  for (let index = 0; index < 305; index++) {
+    recordResult({ id: 'passed-' + index, source: 'simulado' }, true)
+  }
+  const ids = getAll().map((item) => item.id)
+  assert.equal(ids.length, 303)
+  for (const id of ['due', 'flashcard', 'missed']) assert.ok(ids.includes(id))
+  assert.equal(ids.includes('passed-0'), false)
+})

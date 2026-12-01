@@ -1,12 +1,15 @@
 export function serviceHttpError(service, status, { code, retryAfter } = {}) {
   const subject = service === 'IA' ? 'A IA' : 'A busca de vídeos'
   let message
+  let retryAt
   if (status === 429) {
     const label = service === 'IA' ? 'da IA' : 'da busca de vídeos'
-    const retryAt = /^\d{1,7}$/.test(retryAfter) ? Date.now() + Number(retryAfter) * 1000 : Date.parse(retryAfter)
+    const now = Date.now()
+    const retryTime = /^\d{1,7}$/.test(retryAfter) ? now + Number(retryAfter) * 1000 : Date.parse(retryAfter)
     let retryMessage = 'Tente novamente mais tarde.'
-    if (Number.isFinite(retryAt) && retryAt > Date.now()) {
-      const seconds = Math.ceil((retryAt - Date.now()) / 1000)
+    if (Number.isFinite(retryTime) && retryTime > now) {
+      retryAt = retryTime
+      const seconds = Math.ceil((retryAt - now) / 1000)
       if (code?.endsWith('_daily_limit') || seconds >= 3600) {
         const reset = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(retryAt)
         retryMessage = `Tente novamente a partir de ${reset} (horário local).`
@@ -21,7 +24,7 @@ export function serviceHttpError(service, status, { code, retryAfter } = {}) {
   else if (status === 401 || status === 403) message = `${subject} está indisponível por configuração. Tente novamente mais tarde.`
   else if (status >= 500) message = `${subject} está temporariamente indisponível. Tente novamente mais tarde.`
   else message = `Não foi possível ${service === 'IA' ? 'consultar a IA' : 'buscar vídeos'}. Tente novamente.`
-  return Object.assign(new Error(message), { code, status })
+  return Object.assign(new Error(message), { code, status, retryAt })
 }
 
 export async function serviceResponseError(service, response) {

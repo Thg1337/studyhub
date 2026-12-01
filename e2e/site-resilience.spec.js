@@ -66,6 +66,10 @@ test('mobile menu supports Escape, reduced motion and tutor focus restoration', 
   await page.keyboard.press('Escape')
   await expect(tutor).toBeHidden()
   await expect(menu).toBeFocused()
+  await menu.click()
+  await mobileNav.getByRole('link', { name: 'Progresso' }).click()
+  await expect(page.getByRole('heading', { name: 'Painel de estudos' })).toBeFocused()
+  await expect(page.locator('#conteudo-principal')).toHaveCSS('animation-name', 'none')
 })
 
 test('tutor can resend the same message after a timeout', async ({ page }) => {

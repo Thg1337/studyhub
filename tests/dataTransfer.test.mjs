@@ -135,6 +135,21 @@ test('preserva os dados anteriores se a gravação falhar', async () => {
   assert.deepEqual([...values.entries()], allKeys.map((key) => [key, `old:${key}`]))
 })
 
+test('um backup restaura fila com mais de 300 itens e gabaritos de tentativas compatíveis', async () => {
+  const values = storage()
+  const base = backup()
+  const legacy = { date: '30/11/2026', year: '2026', overall: 750, correctCount: 1, total: 1, disciplines: ['matematica'] }
+  const question = { ...base.favorites[0], id: '2026-137', source: 'simulado', area: 'Matemática', userAnswer: 0, answerKeyUrl: 'https://download.inep.gov.br/gabarito.pdf' }
+  const complete = { ...legacy, id: 'run', questions: [question] }
+  const spaced = Array.from({ length: 301 }, (_, index) => ({ ...base.spaced[0], id: 'review-' + index, lastResult: false }))
+  await importStudyData(file(backup({ spaced, examHistory: [complete, legacy] })))
+  assert.equal(JSON.parse(values.get('studyhub_sr')).length, 301)
+  const [reopened, summary] = JSON.parse(values.get('enem_history'))
+  assert.equal(reopened.questions[0].userAnswer, 0)
+  assert.equal(reopened.questions[0].answerKeyUrl, question.answerKeyUrl)
+  assert.equal(summary.questions, undefined)
+})
+
 test('mostra a prévia sem gravar e preserva campos de questões com imagens', async () => {
   const olderGoal = { goal: 30, days: {}, flashcardDays: { '2026-11-23': 1 } }
   const values = storage({ [keys[0]]: JSON.stringify(olderGoal), [flashcardsKey]: JSON.stringify([card]) })

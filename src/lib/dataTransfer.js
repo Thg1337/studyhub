@@ -79,6 +79,13 @@ function optionalListOfText(item, key, output, maxLength = 2048) {
   output[key] = item[key].map((value) => value === null ? null : text(value, maxLength))
 }
 
+function optionalHttpsLink(item, key, output) {
+  if (item[key] === undefined) return
+  const url = new URL(text(item[key], 2048, true))
+  if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Link de origem inválido no arquivo.')
+  output[key] = item[key]
+}
+
 function normalizeQuestion(item, scheduled = false) {
   if (!isObject(item)) throw new Error('Questão inválida no arquivo.')
   const source = text(item.source, 20, true)
@@ -103,11 +110,8 @@ function normalizeQuestion(item, scheduled = false) {
     optionalListOfText(item, 'altFiles', result)
     optionalListOfText(item, 'fileAlts', result, 4000)
     optionalListOfText(item, 'altFileAlts', result, 4000)
-    if (item.sourceUrl !== undefined) {
-      const url = new URL(text(item.sourceUrl, 2048, true))
-      if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Link de origem inválido no arquivo.')
-      result.sourceUrl = item.sourceUrl
-    }
+    optionalHttpsLink(item, 'sourceUrl', result)
+    optionalHttpsLink(item, 'answerKeyUrl', result)
     if (item.questionNumber !== undefined) {
       if (!Number.isInteger(item.questionNumber) || item.questionNumber < 1 || item.questionNumber > 1000) throw new Error('Número da questão inválido no arquivo.')
       result.questionNumber = item.questionNumber
@@ -137,6 +141,7 @@ function normalizeQuestion(item, scheduled = false) {
       throw new Error('Revisão inválida no arquivo.')
     }
     Object.assign(result, { interval: item.interval, rating: item.rating, nextReview: item.nextReview, lastResult: item.lastResult })
+    if (item.attemptId !== undefined) result.attemptId = item.attemptId === null ? null : text(item.attemptId, 200, true)
   }
   return result
 }
@@ -163,9 +168,21 @@ function normalizeExamHistory(item) {
     disciplines: item.disciplines.map((name) => text(name, 120, true))
   }
   optionalText(item, 'method', 40, result)
+  optionalText(item, 'id', 200, result)
   if (item.correctCount !== undefined) {
     if (!Number.isInteger(item.correctCount) || item.correctCount < 0 || item.correctCount > item.total) throw new Error('Contagem de acertos inválida.')
     result.correctCount = item.correctCount
+  }
+  if (item.questions !== undefined) {
+    if (!Array.isArray(item.questions) || item.questions.length !== item.total) throw new Error('Gabarito de simulado inválido.')
+    result.questions = item.questions.map((question) => {
+      const normalized = normalizeQuestion(question)
+      if (normalized.source !== 'simulado' || !normalized.area) throw new Error('Questão de simulado inválida.')
+      return normalized
+    })
+    if (new Set(result.questions.map((question) => question.id)).size !== result.questions.length) {
+      throw new Error('Questões repetidas no gabarito do simulado.')
+    }
   }
   return result
 }
@@ -185,7 +202,7 @@ function normalizeImport(data) {
   const flashcardEntries = Object.entries(flashcardDays || {})
   if (!Number.isFinite(goal) || goal < 1 || goal > 200 || dayEntries.length > 365 ||
     flashcardEntries.length > 365 ||
-    data.events.length > 3000 || data.favorites.length > 100 || data.spaced.length > 300 ||
+    data.events.length > 3000 || data.favorites.length > 100 ||
     (data.flashcards?.length || 0) > MAX_FLASHCARDS || (data.examHistory?.length || 0) > 20) {
     throw new Error('Dados acima do limite permitido.')
   }
@@ -202,6 +219,8 @@ function normalizeImport(data) {
     if (subject in Object.prototype || subject === 'prototype') throw new Error('Matéria inválida no arquivo.')
     return { at: event.at, subject, correct: event.correct, source: text(event.source, 60, true), durationMs: event.durationMs }
   })
+  const spaced = data.spaced.map((item) => normalizeQuestion(item, true))
+  if (new Set(spaced.map((item) => item.id)).size !== spaced.length) throw new Error('Itens repetidos na fila de revisão.')
   return {
     progress: {
       goal: normalizeDailyGoal(goal),
@@ -210,7 +229,7 @@ function normalizeImport(data) {
     },
     events,
     favorites: data.favorites.map((item) => normalizeQuestion(item)),
-    spaced: data.spaced.map((item) => normalizeQuestion(item, true)),
+    spaced,
     ...(data.flashcards === undefined ? {} : { flashcards: data.flashcards.map(normalizeFlashcard) }),
     ...(data.examHistory === undefined ? {} : { examHistory: data.examHistory.map(normalizeExamHistory) })
   }

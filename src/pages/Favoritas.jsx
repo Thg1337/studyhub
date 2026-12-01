@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { Bot, CheckCircle2, Loader2, MessageCircle, Search, Sparkles, Star, Trash2, XCircle } from 'lucide-react'
 import { getFavorites, removeFavorite, updateFavoriteAnswer } from '../lib/favorites.js'
 import { askAI } from '../lib/ai.js'
-import { QuestionImageDialog, QuestionImageNotice, QuestionOption, QuestionSource, QuestionStem } from '../components/QuestionContent.jsx'
+import { QuestionImageDialog, QuestionImageNotice, QuestionOption, QuestionOptionZoom, QuestionSource, QuestionStem } from '../components/QuestionContent.jsx'
 import { buildQuestionContext } from '../lib/questionContext.js'
 
 const AIResponse = React.lazy(() => import('../components/AIResponse.jsx'))
@@ -108,12 +108,12 @@ export default function Favoritas({ onOpenChat }) {
               {Array.isArray(item.opts) && <div className="mt-6 space-y-2">
                 {item.opts.map((_, index) => <div key={index}
                   className={`rounded-xl border p-3 text-sm ${Number.isInteger(item.userAnswer) && index === item.correct ? 'border-emerald-500/50 bg-emerald-500/10' : Number.isInteger(item.userAnswer) && index === item.userAnswer ? 'border-rose-500/50 bg-rose-500/10' : 'border-gray-200 bg-gray-100/40 dark:border-white/10 dark:bg-white/5'}`}>
-                  <div className="flex items-start gap-3">
-                    <button onClick={() => answer(item, index)} aria-label={`Responder alternativa ${String.fromCharCode(65 + index)}`}
-                      aria-pressed={item.userAnswer === index}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line font-bold hover:border-neon-cyan">{String.fromCharCode(65 + index)}</button>
-                    <QuestionOption question={item} index={index} onZoom={setZoom} className="flex-1 pt-1" />
-                  </div>
+                  <button type="button" onClick={() => answer(item, index)} aria-pressed={item.userAnswer === index}
+                    className="flex w-full items-start gap-3 rounded-lg text-left">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line font-bold">{String.fromCharCode(65 + index)}</span>
+                    <QuestionOption question={item} index={index} className="flex-1 pt-1" />
+                  </button>
+                  <QuestionOptionZoom question={item} index={index} onZoom={setZoom} />
                 </div>)}
               </div>}
               {Number.isInteger(item.userAnswer) && <div className={`mt-5 rounded-xl border p-4 ${item.userAnswer === item.correct ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-rose-500/40 bg-rose-500/10'}`}>

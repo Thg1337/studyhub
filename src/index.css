@@ -231,22 +231,41 @@ html:not(.dark) .glass-strong {
 }
 .nav-link:hover { color: var(--fg); background: var(--surface); }
 .nav-link[data-active='true'] { color: var(--fg); }
-.nav-link[data-active='true']::after {
-  content: '';
+.nav-link[data-pending='true'] { color: var(--accent-text); }
+.nav-active-indicator {
   position: absolute;
   left: 50%;
   bottom: 1px;
-  width: 18px;
+  width: 22px;
   height: 2px;
+  margin-left: -11px;
   border-radius: 999px;
-  background: var(--accent);
-  transform: translateX(-50%);
-  animation: nav-indicator-in var(--duration-fast) var(--ease-smooth-out) both;
+  background: var(--accent-text);
+  pointer-events: none;
 }
-@keyframes nav-indicator-in {
-  from { transform: translateX(-50%) scaleX(0.3); }
-  to { transform: translateX(-50%) scaleX(1); }
+.nav-loading {
+  position: absolute;
+  inset: auto 1rem 0;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  animation: nav-loading-in var(--duration-quick) var(--ease-smooth-out) 120ms both;
 }
+.nav-loading::before {
+  content: '';
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--accent-text), transparent);
+  animation: nav-loading-slide 950ms var(--ease-in-out) infinite;
+}
+@keyframes nav-loading-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes nav-loading-slide { from { transform: translateX(-100%); } to { transform: translateX(286%); } }
+
+.nav-sheet-link { color: var(--fg-muted); }
+.nav-sheet-link:hover, .nav-sheet-link[aria-current='page'] { background: var(--surface); color: var(--fg); }
+.nav-sheet-link[aria-current='page'] { font-weight: 600; }
+.nav-sheet-link[data-pending='true'] { color: var(--accent-text); }
 
 .icon-swap { position: relative; width: 18px; height: 18px; display: block; }
 .icon-swap > svg {
@@ -263,6 +282,9 @@ html:not(.dark) .glass-strong {
 
 .nav-sheet {
   transform-origin: top center;
+  max-height: calc(100dvh - 6.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* ---------- entrada do hero ---------- */
@@ -278,11 +300,13 @@ html:not(.dark) .glass-strong {
 
 /* ---------- entrada de página ---------- */
 .page-enter {
-  animation: page-in var(--duration-medium) var(--ease-smooth-out);
+  transform-origin: center top;
+  animation: page-in 420ms cubic-bezier(0.22, 0.78, 0.25, 1);
 }
+.page-enter .reveal { animation: none; }
 @keyframes page-in {
-  from { transform: translateY(14px); }
-  to { transform: translateY(0); }
+  from { opacity: 0.22; transform: translateY(44px) scale(0.968); }
+  to { opacity: 1; transform: none; }
 }
 
 /* ---------- barras de progresso ---------- */
@@ -541,6 +565,9 @@ html:not(.dark) .text-neon-violet { color: #6b6455; }
 html:not(.dark) .text-neon-pink { color: #b4551f; }
 
 @media (prefers-reduced-motion: reduce) {
+  .page-enter, .nav-loading::before { animation: none !important; }
+  .nav-loading::before { margin-inline: auto; }
+  .nav-active-indicator { transform: none !important; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;

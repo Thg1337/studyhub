@@ -1,6 +1,7 @@
 const KEY = 'studyhub_sr'
 const DAY = 86400000
 const INTERVALS = { again: 1, hard: 2, good: 5, easy: 10 }
+const MAX_FUTURE_CORRECT_QUESTIONS = 300
 
 export function getAll() {
   try {
@@ -10,21 +11,30 @@ export function getAll() {
 }
 
 export function getDue() {
-  return getAll().filter((item) => item.nextReview <= Date.now() && (Array.isArray(item.opts) || item.source === 'flashcard'))
+  return getAll().filter((item) => item?.nextReview <= Date.now() && (Array.isArray(item.opts) || item.source === 'flashcard'))
 }
 
-export function recordResult(item, correct, rating = correct ? 'good' : 'again') {
+export function getReviewInterval(id) {
+  const value = getAll().find((item) => item?.id === id)?.interval
+  return Number.isSafeInteger(value) && value >= 0 ? value : 0
+}
+
+export function recordResult(item, correct, rating = correct ? 'good' : 'again', { priorInterval, attemptId, amend = false } = {}) {
   try {
     const list = getAll()
-    const index = list.findIndex((entry) => entry.id === item.id)
-    const previous = index < 0 ? null : list[index]
-    const safeRating = INTERVALS[rating] ? rating : (correct ? 'good' : 'again')
-    const priorInterval = previous?.interval || 0
-    const interval = safeRating === 'again' ? 1 : Math.max(INTERVALS[safeRating], Math.round(priorInterval * (safeRating === 'easy' ? 2.2 : safeRating === 'good' ? 1.7 : 1.25)))
-    const updated = { ...previous, ...item, interval, rating: safeRating, nextReview: Date.now() + interval * DAY, lastResult: Boolean(correct) }
-    if (index < 0) list.unshift(updated)
-    else list[index] = updated
-    localStorage.setItem(KEY, JSON.stringify(list.slice(0, 300)))
+    const previous = list.find((entry) => entry?.id === item.id)
+    if (amend && previous && Object.hasOwn(previous, 'attemptId') && previous.attemptId !== attemptId) return false
+    const safeRating = Object.hasOwn(INTERVALS, rating) ? rating : (correct ? 'good' : 'again')
+    const baseline = Number.isSafeInteger(priorInterval) && priorInterval >= 0 ? priorInterval : previous?.interval || 0
+    const interval = safeRating === 'again' ? 1 : Math.max(INTERVALS[safeRating], Math.round(baseline * (safeRating === 'easy' ? 2.2 : safeRating === 'good' ? 1.7 : 1.25)))
+    const now = Date.now()
+    const updated = { ...previous, ...item, interval, rating: safeRating, nextReview: now + interval * DAY, lastResult: Boolean(correct), attemptId: attemptId || null }
+    let retainedFuture = 0
+    const next = [updated, ...list.filter((entry) => entry && entry.id !== item.id)].filter((entry) => {
+      if (entry.source === 'flashcard' || entry.lastResult !== true || entry.nextReview <= now) return true
+      return retainedFuture++ < MAX_FUTURE_CORRECT_QUESTIONS
+    })
+    localStorage.setItem(KEY, JSON.stringify(next))
     return true
   } catch { return false }
 }

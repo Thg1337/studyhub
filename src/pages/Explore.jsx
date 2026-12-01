@@ -97,8 +97,13 @@ export default function Explore() {
   const [summary, setSummary] = React.useState(null)
   const [loadingSummary, setLoadingSummary] = React.useState(false)
   const [summaryKind, setSummaryKind] = React.useState('resumo')
+  const [summaryError, setSummaryError] = React.useState('')
   const searchRequest = React.useRef(null)
   const summaryRequest = React.useRef(null)
+  const resultsHeading = React.useRef(null)
+  const explanationHeading = React.useRef(null)
+  const videosHeading = React.useRef(null)
+  const focusTopic = React.useRef(null)
 
   const fetchSummary = async () => {
     const t = activeTopic
@@ -109,6 +114,7 @@ export default function Explore() {
     summaryRequest.current = request
     setLoadingSummary(true)
     setSummary(null)
+    setSummaryError('')
     try {
       const instructions = {
         resumo: 'Gere um resumo de revisão de 1 página, em tópicos curtos, com conceitos, fórmulas e pontos-chave. Use markdown simples.',
@@ -126,7 +132,7 @@ export default function Explore() {
       const cards = kind === 'revisao' ? parseReview(text) : null
       setSummary({ kind, text, topic: t, cards })
     } catch (e) {
-      if (!request.signal.aborted) toast(e instanceof SyntaxError ? 'A revisão veio em um formato inesperado. Tente novamente.' : e.message || 'Não foi possível gerar o material.', 'error')
+      if (!request.signal.aborted) setSummaryError(e instanceof SyntaxError ? 'A revisão veio em um formato inesperado. Tente novamente.' : e.message || 'Não foi possível gerar o material.')
     } finally {
       if (summaryRequest.current === request) {
         summaryRequest.current = null
@@ -156,7 +162,10 @@ export default function Explore() {
   const search = React.useCallback((t) => {
     searchRequest.current?.abort()
     summaryRequest.current?.abort()
+    summaryRequest.current = null
     setSummary(null)
+    setSummaryError('')
+    setLoadingSummary(false)
     const request = new AbortController()
     searchRequest.current = request
     setActiveTopic(t)
@@ -167,12 +176,21 @@ export default function Explore() {
     loadVideos(t, request)
   }, [loadExplanation, loadVideos])
 
+  const focusResults = React.useCallback(() => {
+    focusTopic.current = null
+    resultsHeading.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
+    resultsHeading.current?.focus({ preventScroll: true })
+  }, [])
+
   const selectTopic = (value) => {
     const selected = value.trim().slice(0, TOPIC_LIMIT)
     if (!selected) return
+    focusTopic.current = selected
     setTopic(selected)
-    if (selected === urlTopic) search(selected)
-    else setSearchParams({ topic: selected })
+    if (selected === urlTopic) {
+      search(selected)
+      if (selected === activeTopic) focusResults()
+    } else setSearchParams({ topic: selected })
   }
 
   const handleSearch = (event) => {
@@ -186,7 +204,9 @@ export default function Explore() {
     else {
       setActiveTopic('')
       setSummary(null)
+      setSummaryError('')
       setError('')
+      setVideoError('')
       setLoadingAI(false)
       setLoadingVideos(false)
       setLoadingSummary(false)
@@ -197,10 +217,19 @@ export default function Explore() {
     }
   }, [urlTopic, search])
 
+  React.useLayoutEffect(() => {
+    if (activeTopic && focusTopic.current === activeTopic) focusResults()
+  }, [activeTopic, focusResults])
+
   const practiceTopic = topic.trim()
   const subject = studySubjects.find((name) => name.toLocaleLowerCase('pt-BR') === activeTopic.toLocaleLowerCase('pt-BR'))
   const practicePath = subject ? `/quiz/${encodeURIComponent(subject)}?estudo=treino` : `/quiz/Geral?estudo=gerar&topic=${encodeURIComponent(activeTopic)}`
   const playingVideo = videos.find((video) => video.id === playingId)
+  const explanationStatus = !activeTopic ? '' : error || (loadingAI
+    ? `Buscando explicação sobre ${activeTopic}.` : aiText ? `Explicação sobre ${activeTopic} disponível.` : '')
+  const videoStatus = !activeTopic ? '' : videoError || (loadingVideos ? `Buscando videoaulas sobre ${activeTopic}.`
+    : videos.length === 1 ? '1 videoaula encontrada.' : videos.length ? `${videos.length} videoaulas encontradas.` : 'Nenhum vídeo encontrado.')
+  const materialStatus = summaryError || (loadingSummary ? 'Preparando material…' : summary ? 'Material de estudo disponível.' : '')
 
   return (
     <main className="mx-auto max-w-6xl px-4 pb-24 pt-28 sm:px-6">
@@ -230,6 +259,9 @@ export default function Explore() {
         </div>
         <p className="text-xs text-muted">Ao buscar, o assunto é enviado à Groq e ao YouTube. O player abre ao escolher um vídeo.</p>
       </form>
+      <p role="status" aria-label="Status da explicação" className="sr-only">{explanationStatus}</p>
+      <p role="status" aria-label="Status das videoaulas" className="sr-only">{videoStatus}</p>
+      <p role="status" aria-label="Status do material de estudo" className="sr-only">{materialStatus}</p>
       {!activeTopic && (
         <section aria-labelledby="explore-suggestions">
           <h2 id="explore-suggestions" className="text-sm font-semibold">Sugestões para começar</h2>
@@ -248,161 +280,164 @@ export default function Explore() {
         </section>
       )}
 
-      {activeTopic && <section className="study-card mb-5" aria-labelledby="explore-material">
-        <h2 id="explore-material" className="break-words font-display text-xl font-semibold">{activeTopic}</h2>
-        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Tipo de material de estudo">
-          {[
-            ['resumo', BookOpen, 'Resumo'],
-            ['mapa', BrainCircuit, 'Mapa mental'],
-            ['formulas', Calculator, 'Fórmulas'],
-            ['revisao', ListChecks, 'Revisão 5 min']
-          ].map(([key, Icon, label]) => <button key={key} type="button" onClick={() => setSummaryKind(key)} aria-pressed={summaryKind === key}
-            className={`btn btn-ghost !px-3 text-sm ${summaryKind === key ? 'btn-tutor' : ''}`}><Icon className="h-4 w-4" aria-hidden="true" />{label}</button>)}
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={fetchSummary} disabled={loadingSummary} className="btn btn-primary disabled:opacity-50">
-            {loadingSummary ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <BookOpen className="h-4 w-4" aria-hidden="true" />}
-            Gerar {({ resumo: 'resumo', mapa: 'mapa mental', formulas: 'fórmulas', revisao: 'revisão' })[summaryKind]}
-          </button>
-          <Link to={practicePath} className="btn btn-ghost"><Sparkles className="h-4 w-4" aria-hidden="true" />Praticar assunto</Link>
-        </div>
-        {loadingSummary && <p role="status" className="mt-2 text-sm text-muted">Preparando material…</p>}
-      </section>}
-
-      {summary && (
-        <motion.div
-          initial={false}
-          animate={{ opacity: 1, y: 0 }}
-          className="study-card mb-5"
-          aria-live="polite"
-        >
-          <div className="flex items-center gap-2 mb-4">
-            <BookOpen className="w-5 h-5 text-neon-cyan" />
-            <h2 className="font-display text-xl font-bold">{({ resumo: 'Resumo de revisão', mapa: 'Mapa mental em texto', formulas: 'Fórmulas e regras', revisao: 'Revisão ativa de 5 minutos' })[summary.kind]}</h2>
-          </div>
-          <p className="mb-3 break-words text-sm text-muted">{summary.topic}</p>
-          {summary.cards ? <>
-            <p className="mb-4 text-sm text-muted">Tente responder cada pergunta antes de abrir a resposta.</p>
-            <ol className="space-y-4">
-              {summary.cards.map((card, index) => <li key={index} className="rounded-2xl border border-line p-4">
-                <RichResponse text={card.question} />
-                <details className="mt-2">
-                  <summary className="min-h-8 cursor-pointer text-sm font-medium text-accent">Mostrar resposta {index + 1}</summary>
-                  <RichResponse text={card.answer} />
-                </details>
-              </li>)}
-            </ol>
-          </> : <RichResponse text={summary.text} />}
-        </motion.div>
-      )}
-
       <AnimatePresence>
         {activeTopic && (
           <motion.div
             initial={{ y: 10 }}
             animate={{ y: 0 }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="grid lg:grid-cols-2 gap-6 items-stretch"
           >
-            {/* AI explanation */}
-            <div className="study-card flex flex-col">
-              <div className="flex items-center gap-2 mb-4">
-                <BookOpen className="w-5 h-5 text-neon-cyan" />
-                <h2 className="font-display text-xl font-bold">Explicação da IA</h2>
-              </div>
-              <div className="mb-4 break-words text-sm text-muted">Assunto: <span className="text-fg">{activeTopic}</span></div>
-              {loadingAI ? (
-                <div className="space-y-3" role="status" aria-label="Buscando explicação">
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-4 w-full" />
-                  <Skeleton className="h-4 w-5/6" />
-                  <Skeleton className="h-4 w-2/3" />
-                </div>
-              ) : error ? (
-                <div className="space-y-3">
-                  <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p>
-                  <button type="button" onClick={() => loadExplanation(activeTopic, searchRequest.current)} className="btn btn-ghost">Buscar explicação novamente</button>
-                </div>
-              ) : (
-                <div className="flex-1 overflow-y-auto scrollbar-thin pr-1">
-                  <RichResponse key={activeTopic} text={aiText} />
-                </div>
-              )}
-            </div>
-
-            {/* Videos */}
-            <div className="study-card flex flex-col">
-              <div className="flex items-center gap-2 mb-4">
-                <Youtube className="w-5 h-5 text-neon-pink" />
-                <h2 className="font-display text-xl font-bold">Videoaulas</h2>
-              </div>
-              {loadingVideos ? (
-                <div className="space-y-3" role="status" aria-label="Buscando videoaulas">
-                  {[0, 1, 2].map((i) => (
-                    <div key={i} className="flex gap-3">
-                      <Skeleton className="w-28 h-16 shrink-0" />
-                      <div className="flex-1 space-y-2">
-                        <Skeleton className="h-4 w-full" />
-                        <Skeleton className="h-3 w-2/3" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : videoError ? (
-                <div className="space-y-3">
-                  <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{videoError}</p>
-                  <button type="button" onClick={() => loadVideos(activeTopic, searchRequest.current)} className="btn btn-ghost">Buscar vídeos novamente</button>
-                </div>
-              ) : videos.length === 0 ? (
-                <p className="text-gray-500 dark:text-white/50 text-sm">Nenhum vídeo encontrado.</p>
-              ) : (
-                <div key={`videos-${activeTopic}`} className="answer-in space-y-4">
-                  {/* Player */}
-                  <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-black/60 border border-gray-200 dark:border-white/10">
-                    {playingVideo ? (
-                      <iframe
-                        src={`https://www.youtube.com/embed/${playingVideo.id}?autoplay=1&rel=0`}
-                        title={playingVideo.title}
-                        className="absolute inset-0 w-full h-full"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                      />
-                    ) : (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface px-4 text-center text-muted">
-                        <Play className="w-10 h-10" />
-                        <span className="text-sm">Selecione um vídeo abaixo para assistir aqui</span>
-                      </div>
-                    )}
+            <h2 ref={resultsHeading} tabIndex={-1} className="mb-4 scroll-mt-28 break-words font-display text-2xl font-semibold">{activeTopic}</h2>
+            <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+              <div className="min-w-0 space-y-5">
+                <section className="study-card flex flex-col" aria-labelledby="explore-explanation">
+                  <div className="flex items-center gap-2 mb-4">
+                    <BookOpen className="w-5 h-5 text-neon-cyan" aria-hidden="true" />
+                    <h3 id="explore-explanation" ref={explanationHeading} tabIndex={-1} className="scroll-mt-28 font-display text-xl font-bold">Explicação da IA</h3>
                   </div>
-                  {playingVideo && <a href={`https://www.youtube.com/watch?v=${playingVideo.id}`} target="_blank" rel="noopener noreferrer"
-                    className="inline-block min-h-8 text-sm text-accent underline underline-offset-2">Abrir vídeo no YouTube</a>}
+                  {loadingAI ? (
+                    <div className="space-y-3" aria-hidden="true">
+                      <Skeleton className="h-4 w-3/4" />
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-5/6" />
+                      <Skeleton className="h-4 w-2/3" />
+                    </div>
+                  ) : error ? (
+                    <div className="space-y-3">
+                      <p className="text-sm text-rose-700 dark:text-rose-300">{error}</p>
+                      <button type="button" onClick={() => {
+                        explanationHeading.current?.focus()
+                        loadExplanation(activeTopic, searchRequest.current)
+                      }} className="btn btn-ghost">Buscar explicação novamente</button>
+                    </div>
+                  ) : (
+                    <div className="flex-1 overflow-y-auto scrollbar-thin pr-1">
+                      <RichResponse key={activeTopic} text={aiText} />
+                    </div>
+                  )}
+                </section>
 
-                  {/* List */}
-                  <div className="space-y-2 flex-1 overflow-y-auto scrollbar-thin pr-1">
-                    {videos.map((v) => (
-                      <button
-                        key={v.id}
-                        onClick={() => setPlayingId(v.id)}
-                        aria-pressed={playingId === v.id}
-                        className={`w-full flex gap-3 p-2 rounded-xl transition-colors text-left group ${
-                          playingId === v.id ? 'bg-white/10 border border-neon-cyan/40' : 'hover:bg-white/5'
-                        }`}
-                      >
-                        <div className="relative shrink-0">
-                          {safeImageUrl(v.thumb) ? <img src={safeImageUrl(v.thumb)} alt="" loading="lazy" decoding="async" width="112" height="64" className="h-14 w-20 rounded-lg object-cover sm:h-16 sm:w-28" /> : null}
-                          <div className="absolute inset-0 flex items-center justify-center">
-                            <Play className="w-6 h-6 text-gray-900 dark:text-white drop-shadow opacity-80 group-hover:opacity-100" />
-                          </div>
+                <section className="study-card" aria-labelledby="explore-material">
+                  <h3 id="explore-material" className="font-display text-xl font-semibold">Material de estudo</h3>
+                  <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Tipo de material de estudo">
+                    {[
+                      ['resumo', BookOpen, 'Resumo'],
+                      ['mapa', BrainCircuit, 'Mapa mental'],
+                      ['formulas', Calculator, 'Fórmulas'],
+                      ['revisao', ListChecks, 'Revisão 5 min']
+                    ].map(([key, Icon, label]) => <button key={key} type="button" onClick={() => setSummaryKind(key)} aria-pressed={summaryKind === key}
+                      className={`btn btn-ghost !px-3 text-sm ${summaryKind === key ? 'btn-tutor' : ''}`}><Icon className="h-4 w-4" aria-hidden="true" />{label}</button>)}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" onClick={fetchSummary} aria-disabled={loadingSummary} className="btn btn-primary aria-disabled:opacity-50">
+                      {loadingSummary ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <BookOpen className="h-4 w-4" aria-hidden="true" />}
+                      Gerar {({ resumo: 'resumo', mapa: 'mapa mental', formulas: 'fórmulas', revisao: 'revisão' })[summaryKind]}
+                    </button>
+                    <Link to={practicePath} className="btn btn-ghost"><Sparkles className="h-4 w-4" aria-hidden="true" />Praticar assunto</Link>
+                  </div>
+                  {loadingSummary && <p className="mt-2 text-sm text-muted">Preparando material…</p>}
+                  {summaryError && <p className="mt-2 text-sm text-rose-700 dark:text-rose-300">{summaryError}</p>}
+                </section>
+
+                {summary && (
+                  <section className="study-card" aria-labelledby="explore-material-result">
+                    <div className="mb-4 flex items-center gap-2">
+                      <BookOpen className="h-5 w-5 text-neon-cyan" aria-hidden="true" />
+                      <h3 id="explore-material-result" className="font-display text-xl font-bold">{({ resumo: 'Resumo de revisão', mapa: 'Mapa mental em texto', formulas: 'Fórmulas e regras', revisao: 'Revisão ativa de 5 minutos' })[summary.kind]}</h3>
+                    </div>
+                    <p className="mb-3 break-words text-sm text-muted">{summary.topic}</p>
+                    {summary.cards ? <>
+                      <p className="mb-4 text-sm text-muted">Tente responder cada pergunta antes de abrir a resposta.</p>
+                      <ol className="space-y-4">
+                        {summary.cards.map((card, index) => <li key={index} className="rounded-2xl border border-line p-4">
+                          <RichResponse text={card.question} />
+                          <details className="mt-2">
+                            <summary className="min-h-8 cursor-pointer text-sm font-medium text-accent">Mostrar resposta {index + 1}</summary>
+                            <RichResponse text={card.answer} />
+                          </details>
+                        </li>)}
+                      </ol>
+                    </> : <RichResponse text={summary.text} />}
+                  </section>
+                )}
+              </div>
+
+              <section className="study-card flex min-w-0 flex-col" aria-labelledby="explore-videos">
+                <div className="flex items-center gap-2 mb-4">
+                  <Youtube className="w-5 h-5 text-neon-pink" aria-hidden="true" />
+                  <h3 id="explore-videos" ref={videosHeading} tabIndex={-1} className="scroll-mt-28 font-display text-xl font-bold">Videoaulas</h3>
+                </div>
+                {loadingVideos ? (
+                  <div className="space-y-3" aria-hidden="true">
+                    {[0, 1, 2].map((i) => (
+                      <div key={i} className="flex gap-3">
+                        <Skeleton className="w-28 h-16 shrink-0" />
+                        <div className="flex-1 space-y-2">
+                          <Skeleton className="h-4 w-full" />
+                          <Skeleton className="h-3 w-2/3" />
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-sm font-medium line-clamp-2 group-hover:text-neon-cyan transition-colors">{v.title}</div>
-                          <div className="text-xs text-gray-500 dark:text-white/50 mt-1 truncate">{v.channel}</div>
-                        </div>
-                      </button>
+                      </div>
                     ))}
                   </div>
-                </div>
-              )}
+                ) : videoError ? (
+                  <div className="space-y-3">
+                    <p className="text-sm text-rose-700 dark:text-rose-300">{videoError}</p>
+                    <button type="button" onClick={() => {
+                      videosHeading.current?.focus()
+                      loadVideos(activeTopic, searchRequest.current)
+                    }} className="btn btn-ghost">Buscar vídeos novamente</button>
+                  </div>
+                ) : videos.length === 0 ? (
+                  <p className="text-gray-500 dark:text-white/50 text-sm">Nenhum vídeo encontrado.</p>
+                ) : (
+                  <div key={`videos-${activeTopic}`} className="answer-in space-y-4">
+                    {/* Player */}
+                    <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-black/60 border border-gray-200 dark:border-white/10">
+                      {playingVideo ? (
+                        <iframe
+                          src={`https://www.youtube.com/embed/${playingVideo.id}?autoplay=1&rel=0`}
+                          title={playingVideo.title}
+                          className="absolute inset-0 w-full h-full"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                        />
+                      ) : (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface px-4 text-center text-muted">
+                          <Play className="w-10 h-10" />
+                          <span className="text-sm">Selecione um vídeo abaixo para assistir aqui</span>
+                        </div>
+                      )}
+                    </div>
+                    {playingVideo && <a href={`https://www.youtube.com/watch?v=${playingVideo.id}`} target="_blank" rel="noopener noreferrer"
+                      className="inline-block min-h-8 text-sm text-accent underline underline-offset-2">Abrir vídeo no YouTube</a>}
+
+                    {/* List */}
+                    <div className="space-y-2 flex-1 overflow-y-auto scrollbar-thin pr-1">
+                      {videos.map((v) => (
+                        <button
+                          key={v.id}
+                          onClick={() => setPlayingId(v.id)}
+                          aria-pressed={playingId === v.id}
+                          className={`w-full flex gap-3 p-2 rounded-xl transition-colors text-left group ${
+                            playingId === v.id ? 'bg-white/10 border border-neon-cyan/40' : 'hover:bg-white/5'
+                          }`}
+                        >
+                          <div className="relative shrink-0">
+                            {safeImageUrl(v.thumb) ? <img src={safeImageUrl(v.thumb)} alt="" loading="lazy" decoding="async" width="112" height="64" className="h-14 w-20 rounded-lg object-cover sm:h-16 sm:w-28" /> : null}
+                            <div className="absolute inset-0 flex items-center justify-center">
+                              <Play className="w-6 h-6 text-gray-900 dark:text-white drop-shadow opacity-80 group-hover:opacity-100" />
+                            </div>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm font-medium line-clamp-2 group-hover:text-neon-cyan transition-colors">{v.title}</div>
+                            <div className="text-xs text-gray-500 dark:text-white/50 mt-1 truncate">{v.channel}</div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
             </div>
           </motion.div>
         )}

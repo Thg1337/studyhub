@@ -1,20 +1,24 @@
 import React from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { Sparkles, Loader2, CheckCircle2, XCircle, RotateCcw, Star } from 'lucide-react'
 import { toggleFavorite, isFavorite, updateFavoriteAnswer } from '../lib/favorites.js'
-import { recordResult } from '../lib/spaced.js'
-import { recordStudy, recordAnswer, getProgress, getStreak, setDailyGoal, todayCount } from '../lib/progress.js'
+import { getReviewInterval, recordResult } from '../lib/spaced.js'
+import { recordStudy, recordAnswer, getProgress, todayCount } from '../lib/progress.js'
 import { askAI } from '../lib/ai.js'
 import { generateVerifiedQuiz } from '../lib/quizGeneration.js'
-import { DRAFT_KEY, loadTopicQuestions, missedQuestions, readQuizDraft, reviewQuestions, studySubjects, topicsForSubject } from '../lib/studySession.js'
+import { loadTopicQuestions, studySubjects, topicsForSubject } from '../lib/studySession.js'
+import { clearQuizDraft, missedQuestions, quizDraftKind, readQuizDrafts, reviewQuestions, saveQuizDraft } from '../lib/studyDraft.js'
 import { useToast } from '../components/Toast.jsx'
 import StudyPageHeader from '../components/StudyPageHeader.jsx'
 import { QuestionImageDialog, QuestionImageNotice, QuestionOption, QuestionOptionZoom, QuestionSource, QuestionStem } from '../components/QuestionContent.jsx'
 import { buildQuestionContext } from '../lib/questionContext.js'
+import useModalFocus from '../lib/useModalFocus.js'
 
 const AIResponse = React.lazy(() => import('../components/AIResponse.jsx'))
-const STUDY_TARGETS = ['erros', 'treino', 'continuar', 'revisao', 'gerar']
+const STUDY_TARGETS = ['erros', 'treino', 'revisao', 'gerar']
+const RESUME_ACTIONS = ['continuar', 'continuar-pratica', 'continuar-revisao']
 
 function cancelExplanations(requests) {
   for (const request of requests.values()) request.abort()
@@ -27,6 +31,25 @@ function FormattedExplanation({ text }) {
   </React.Suspense>
 }
 
+function QuizConfirmation({ prompt, onDismiss }) {
+  const dialog = React.useRef(null)
+  const cancel = React.useRef(null)
+  useModalFocus(Boolean(prompt), dialog, cancel, onDismiss)
+  if (!prompt) return null
+  return createPortal(<div className="no-print fixed inset-0 z-[100] grid place-items-center bg-ink-950/75 p-4" onClick={onDismiss}>
+    <section ref={dialog} role="alertdialog" aria-modal="true" aria-labelledby="quiz-confirm-title" aria-describedby="quiz-confirm-description"
+      tabIndex={-1} onClick={(event) => event.stopPropagation()}
+      className="glass-strong max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl p-5 sm:p-6">
+      <h2 id="quiz-confirm-title" className="font-display text-xl font-bold">{prompt.title}</h2>
+      <p id="quiz-confirm-description" className="mt-2 text-sm text-muted">{prompt.message}</p>
+      <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <button ref={cancel} type="button" onClick={() => { onDismiss(); prompt.onBack?.() }} className="btn btn-ghost !whitespace-normal">{prompt.backLabel || 'Voltar'}</button>
+        <button type="button" onClick={() => { onDismiss(); prompt.onConfirm() }} className="btn btn-primary !whitespace-normal">{prompt.confirmLabel}</button>
+      </div>
+    </section>
+  </div>, document.body)
+}
+
 const MODE_MOTION = {
   initial: { y: 6 },
   animate: { y: 0 },
@@ -35,12 +58,13 @@ const MODE_MOTION = {
 }
 export default function Quiz({ onOpenChat }) {
   const { subject } = useParams()
+  const { key: routeEntryKey } = useLocation()
   const [searchParams] = useSearchParams()
   const toast = useToast()
   const entryTopic = searchParams.get('topic')
   const entryArea = searchParams.get('materia')?.trim() || ''
   const [mode, setMode] = React.useState('config') // config | loading | quiz | result
-  const [topic, setTopic] = React.useState(entryTopic || (subject && !['Matemática', 'Geral'].includes(subject) ? subject : ''))
+  const [topic, setTopic] = React.useState((entryTopic || '').slice(0, 300))
   const routeSubject = studySubjects.find((name) => name.toLocaleLowerCase('pt-BR') === subject?.toLocaleLowerCase('pt-BR')) || 'Não classificada'
   const [discipline, setDiscipline] = React.useState(routeSubject)
   React.useEffect(() => { setDiscipline(routeSubject) }, [routeSubject])
@@ -57,21 +81,48 @@ export default function Quiz({ onOpenChat }) {
   const [explanations, setExplanations] = React.useState({})
   const [progress, setProgress] = React.useState(getProgress)
   const [sessionId, setSessionId] = React.useState('')
-  const [draft, setDraft] = React.useState(readQuizDraft)
+  const [drafts, setDrafts] = React.useState(readQuizDrafts)
+  const [saveFailed, setSaveFailed] = React.useState(false)
+  const [confirmation, setConfirmation] = React.useState(null)
   const [errorSubject, setErrorSubject] = React.useState(entryArea)
   const [zoom, setZoom] = React.useState(null)
   const [rated, setRated] = React.useState({})
+  const [reviewBaselines, setReviewBaselines] = React.useState({})
   const study = searchParams.get('estudo') || (entryTopic ? 'gerar' : '')
   const questionStartedAt = React.useRef(Date.now())
   const acceptedAnswers = React.useRef({})
   const explanationRequests = React.useRef(new Map())
   const loadRequest = React.useRef(null)
-  const focusQuestion = React.useCallback((element) => { element?.focus() }, [])
-  const focusFeedback = React.useCallback((element) => { element?.focus({ preventScroll: true }) }, [])
+  const resumedEntry = React.useRef(null)
+  const questionPanel = React.useRef(null)
+  const configReturnTarget = React.useRef(null)
+  const correctionDetails = React.useRef(null)
+  const newlyAnswered = React.useRef(null)
+  const focusQuestion = React.useCallback((element) => {
+    questionPanel.current = element
+    element?.focus()
+  }, [])
+  const focusOutcome = React.useCallback((element) => {
+    if (!element || newlyAnswered.current !== Number(element.dataset.questionId)) return
+    newlyAnswered.current = null
+    const { top, bottom } = element.getBoundingClientRect()
+    if (top < 80 || bottom > window.innerHeight) element.scrollIntoView({ block: 'center' })
+    element.focus({ preventScroll: true })
+  }, [])
+  const focusResult = React.useCallback((element) => { element?.focus() }, [])
   const setConfigPanel = React.useCallback((config) => {
-    if (!config || !STUDY_TARGETS.includes(study)) return
+    if (!config) return
+    if (configReturnTarget.current) {
+      const target = config.querySelector(`[data-draft-kind="${configReturnTarget.current}"]`)
+      configReturnTarget.current = null
+      if (target) { target.focus(); return }
+    }
+    if (!STUDY_TARGETS.includes(study)) return
     const target = config.querySelector(`[data-study="${study}"]`)
-    ;(target || config.querySelector('[data-study="treino"]'))?.focus()
+    const destination = target || config.querySelector('[data-study="treino"]')
+    const disclosure = destination?.closest('details')
+    if (disclosure) disclosure.open = true
+    destination?.focus()
   }, [study])
   React.useEffect(() => () => {
     cancelExplanations(explanationRequests.current)
@@ -106,7 +157,7 @@ export default function Quiz({ onOpenChat }) {
     }
   }
 
-  const beginSession = (items, restored = {}) => {
+  const beginSession = React.useCallback((items, restored = {}) => {
     const previousAnswers = restored.answers || {}
     cancelExplanations(explanationRequests.current)
     acceptedAnswers.current = previousAnswers
@@ -115,15 +166,48 @@ export default function Quiz({ onOpenChat }) {
     setRevealed(restored.revealed || {})
     setExplanations({})
     setRated(restored.rated || {})
+    setReviewBaselines(restored.reviewBaselines || {})
     setCurrent(restored.current || 0)
     setResult(null)
     setReviewing(Boolean(restored.reviewing))
     setSessionId(restored.sessionId || crypto.randomUUID())
     setError('')
+    setSaveFailed(false)
     setMode('quiz')
+  }, [])
+
+  const resumeDraft = React.useCallback((draft) => {
+    loadRequest.current?.abort()
+    loadRequest.current = null
+    setTopic(draft.topic || '')
+    setDiscipline(draft.discipline || 'Não classificada')
+    beginSession(draft.questions, draft)
+  }, [beginSession])
+
+  React.useEffect(() => {
+    if (resumedEntry.current === routeEntryKey) return
+    resumedEntry.current = routeEntryKey
+    if (!RESUME_ACTIONS.includes(study)) return
+    const draft = study === 'continuar-pratica' ? drafts.practice : study === 'continuar-revisao' ? drafts.review : drafts.practice || drafts.review
+    if (draft && (mode !== 'quiz' || draft.sessionId !== sessionId)) resumeDraft(draft)
+  }, [study, routeEntryKey, drafts, mode, sessionId, resumeDraft])
+
+  const confirmReplacement = (kind, start) => {
+    const existing = drafts[kind]
+    if (!existing) { start(); return }
+    const review = kind === 'review'
+    setConfirmation({
+      title: review ? 'Substituir a revisão salva?' : 'Substituir o treino salvo?',
+      message: review
+        ? 'Você tem uma revisão em andamento. Iniciar outra revisão substitui esse rascunho.'
+        : 'Você tem um treino em andamento. Iniciar outro treino substitui esse rascunho.',
+      backLabel: 'Manter rascunho',
+      confirmLabel: review ? 'Iniciar outra revisão' : 'Iniciar outro treino',
+      onConfirm: start
+    })
   }
 
-  const generate = async (event) => {
+  const generate = (event) => {
     event.preventDefault()
     const t = topic.trim()
     if (!t) {
@@ -134,6 +218,10 @@ export default function Quiz({ onOpenChat }) {
       setError('Use até 300 caracteres para descrever o assunto.')
       return
     }
+    confirmReplacement('practice', () => generateQuiz(t))
+  }
+
+  const generateQuiz = async (t) => {
     if (loadRequest.current) return
     const request = new AbortController()
     loadRequest.current = request
@@ -164,7 +252,8 @@ export default function Quiz({ onOpenChat }) {
   const startStudy = (items, isReview) => {
     if (!items.length) return
     const questions = items.map((item, index) => ({ ...item, subject: item.subject || (item.source === 'simulado' ? item.topic : undefined), reviewId: item.reviewId || item.id, id: index + 1 }))
-    beginSession(questions, { reviewing: isReview })
+    if (isReview) confirmReplacement('review', () => beginSession(questions, { reviewing: true }))
+    else beginSession(questions)
   }
 
   const startTopic = async (examTopic) => {
@@ -201,8 +290,11 @@ export default function Quiz({ onOpenChat }) {
     setRevealed((previous) => ({ ...previous, [item.id]: true }))
     const stored = storedQuestion(item)
     const correct = index === item.correct
+    const priorInterval = getReviewInterval(stored.id)
+    newlyAnswered.current = item.id
+    setReviewBaselines((previous) => ({ ...previous, [item.id]: priorInterval }))
     updateFavoriteAnswer(stored.id, index)
-    recordResult(stored, correct)
+    recordResult(stored, correct, undefined, { priorInterval, attemptId: `${sessionId}:${item.id}` })
     recordAnswer({ subject: stored.subject, correct, source: reviewing ? 'revisão' : 'prática', durationMs: Date.now() - questionStartedAt.current })
     setProgress(recordStudy())
   }
@@ -212,9 +304,27 @@ export default function Quiz({ onOpenChat }) {
     const correctCount = questions.filter((item) => submitted[item.id] === item.correct).length
     const answered = Object.keys(submitted).length
     setResult({ correctCount, total: questions.length, answered })
-    try { localStorage.removeItem(DRAFT_KEY) } catch { /* armazenamento opcional */ }
-    setDraft(null)
+    const kind = quizDraftKind({ reviewing })
+    clearQuizDraft(kind, sessionId)
+    setDrafts(readQuizDrafts())
     setMode('result')
+  }
+
+  const requestFinish = () => {
+    const pending = questions.length - Object.keys(acceptedAnswers.current).length
+    if (!pending) { finish(); return }
+    const firstBlank = questions.findIndex((item) => !Object.hasOwn(acceptedAnswers.current, item.id))
+    setConfirmation({
+      title: 'Finalizar o treino?',
+      message: pending === 1 ? 'Ainda há uma questão em branco.' : `Ainda há ${pending} questões em branco.`,
+      backLabel: pending === 1 ? 'Responder questão pendente' : 'Responder questões pendentes',
+      confirmLabel: 'Finalizar mesmo assim',
+      onBack: () => {
+        setCurrent(firstBlank)
+        requestAnimationFrame(() => questionPanel.current?.focus())
+      },
+      onConfirm: finish
+    })
   }
 
   const reset = () => {
@@ -226,26 +336,33 @@ export default function Quiz({ onOpenChat }) {
     setCurrent(0)
     setResult(null)
     setReviewing(false)
-    try { localStorage.removeItem(DRAFT_KEY) } catch { /* armazenamento opcional */ }
-    setDraft(null)
     setMode('config')
   }
 
   const q = questions[current]
   const favorite = mode === 'quiz' && q ? isFavorite(storedQuestion(q).id) : false
   const toReview = mode === 'result' ? questions.filter((item) => Object.hasOwn(answers, item.id) && answers[item.id] !== item.correct) : []
-  const streak = mode === 'config' ? getStreak(progress) : 0
+  const unanswered = mode === 'result' ? questions.filter((item) => !Object.hasOwn(answers, item.id)) : []
   const due = mode === 'config' ? reviewQuestions() : []
   const missed = mode === 'config' ? missedQuestions() : []
   const subjectOf = (item) => item.subject || item.area || (item.source === 'simulado' ? item.topic : null) || 'Não classificada'
   const visibleMissed = missed.filter((item) => !errorSubject || subjectOf(item) === errorSubject || item.area === errorSubject)
   const missedSubjects = [...new Set([...missed.map(subjectOf), entryArea].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
   React.useEffect(() => { questionStartedAt.current = Date.now() }, [current, mode])
+  const snapshot = React.useMemo(() => ({ questions, answers, revealed, current, topic, discipline, sessionId, reviewing, rated, reviewBaselines }),
+    [questions, answers, revealed, current, topic, discipline, sessionId, reviewing, rated, reviewBaselines])
+  const persistDraft = React.useCallback((draft) => {
+    const saved = saveQuizDraft(draft)
+    setSaveFailed(!saved)
+    if (saved) {
+      const kind = quizDraftKind(draft)
+      setDrafts((previous) => previous[kind] === draft ? previous : { ...previous, [kind]: draft })
+    }
+    return saved
+  }, [])
   React.useEffect(() => {
-    if (mode !== 'quiz' || !questions.length) return
-    const next = { questions, answers, revealed, current, topic, discipline, sessionId, reviewing, rated }
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(next)); setDraft(next) } catch { /* rascunho opcional */ }
-  }, [mode, questions, answers, revealed, current, topic, discipline, sessionId, reviewing, rated])
+    if (mode === 'quiz' && snapshot.questions.length) persistDraft(snapshot)
+  }, [mode, snapshot, persistDraft])
 
   const handleShortcut = (event) => {
     if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
@@ -265,7 +382,7 @@ export default function Quiz({ onOpenChat }) {
 
   return (
     <main className="mx-auto max-w-3xl px-4 pb-24 pt-28 sm:px-6">
-      <StudyPageHeader description="Resolva questões oficiais por assunto, retome seus erros ou gere exercícios com IA.">
+      <StudyPageHeader description="Digite o assunto que você quer estudar e gere questões para praticar.">
         Prática para o <span className="text-gradient">ENEM</span>
       </StudyPageHeader>
 
@@ -273,106 +390,93 @@ export default function Quiz({ onOpenChat }) {
         {mode === 'config' && (
           <motion.div key="config" ref={setConfigPanel} {...MODE_MOTION} className="space-y-5">
             {error && <p role="alert" className="rounded-xl border border-rose-400/40 p-3 text-sm text-rose-700 dark:text-rose-300">{error}</p>}
-            <section aria-label="Opções de estudo" className="space-y-5">
-              {draft && (
-                <div className="study-card study-card-action">
-                  <h2 className="font-display text-lg font-bold">Retome seu treino</h2>
-                  <p className="text-sm text-muted">{Object.keys(draft.revealed).length} de {draft.questions.length} questões respondidas.</p>
-                  <button onClick={() => {
-                    setTopic(draft.topic || '')
-                    setDiscipline(draft.discipline || 'Não classificada')
-                    beginSession(draft.questions, draft)
-                  }} data-study="continuar" className="btn btn-primary mt-2">Continuar quiz</button>
+            <section className="study-card" aria-labelledby="quiz-generator-title">
+              <h2 id="quiz-generator-title" className="font-display text-xl font-bold">Pratique o assunto que quiser</h2>
+              <form onSubmit={generate} className="mt-3 space-y-4">
+                <div>
+                  <label htmlFor="quiz-topic" className="block text-sm text-gray-600 dark:text-white/60 mb-2">Assunto</label>
+                  <input
+                    id="quiz-topic"
+                    data-study="gerar"
+                    value={topic}
+                    maxLength={300}
+                    onChange={(e) => setTopic(e.target.value)}
+                    placeholder="Ex. Fotossíntese"
+                    className="glass w-full scroll-mt-28 rounded-xl bg-transparent px-4 py-3"
+                  />
                 </div>
-              )}
+                <div>
+                  <label htmlFor="quiz-count" className="block text-sm text-gray-600 dark:text-white/60 mb-2">Quantidade de questões</label>
+                  <select id="quiz-count" value={count} onChange={(e) => setCount(Number(e.target.value))}
+                    className="glass rounded-xl bg-transparent px-4 py-3">
+                    {Array.from({ length: 15 }, (_, index) => index + 1).map((size) => (
+                      <option key={size} value={size}>{size}</option>
+                    ))}
+                  </select>
+                </div>
+                <button type="submit" className="btn btn-primary w-full sm:w-auto">
+                  <Sparkles className="h-4 w-4" /> Gerar questões
+                </button>
+                <p className="text-sm text-muted">As questões são geradas por IA e podem conter erros.</p>
+              </form>
+            </section>
+            <section aria-label="Outras opções de estudo" className="space-y-5">
+              {Object.entries(drafts).map(([kind, draft]) => draft && (
+                <div key={kind} className="study-card study-card-action">
+                  <h2 className="font-display text-lg font-bold">{kind === 'review' ? 'Revisão em andamento' : 'Treino em andamento'}</h2>
+                  <p className="mt-1 text-sm text-muted">{Object.keys(draft.revealed).length} de {draft.questions.length} questões respondidas.</p>
+                  <button type="button" data-draft-kind={kind} onClick={() => resumeDraft(draft)} className="btn btn-primary mt-3 w-full sm:w-auto">
+                    {kind === 'review' ? 'Continuar revisão' : 'Continuar quiz'}
+                  </button>
+                </div>
+              ))}
               {due.length > 0 && <button data-study="revisao" onClick={() => startStudy(due, true)} className="btn btn-ghost">
                 Revisar {due.length} {due.length === 1 ? 'questão pendente' : 'questões pendentes'}
               </button>}
               <div className="study-card">
-                <h2 data-study="treino" tabIndex={-1} className="scroll-mt-28 font-display text-xl font-bold">Questões oficiais por assunto</h2>
-                <label htmlFor="quiz-discipline" className="mt-3 mb-2 block text-sm text-muted">Matéria da prática</label>
-                <select id="quiz-discipline" value={studySubjects.includes(discipline) ? discipline : 'Não classificada'} onChange={(e) => setDiscipline(e.target.value)} className="glass max-w-full rounded-xl bg-transparent px-4 py-3">
+                <h2 data-study="treino" tabIndex={-1} className="scroll-mt-28 font-display text-xl font-bold">Questões oficiais do ENEM</h2>
+                <label htmlFor="quiz-discipline" className="mb-2 mt-4 block text-sm font-medium">Matéria da prática</label>
+                <select id="quiz-discipline" value={studySubjects.includes(discipline) ? discipline : 'Não classificada'} onChange={(e) => setDiscipline(e.target.value)} className="glass w-full rounded-xl bg-transparent px-4 py-3 sm:w-auto">
                   {['Não classificada', ...studySubjects].map((name) => <option key={name} value={name}>{name === 'Não classificada' ? 'Escolha uma matéria' : name}</option>)}
                 </select>
-                <p className="mt-3 text-sm text-muted">{examTopics.length ? `Treinos de ${discipline}` : 'Escolha uma matéria para ver os treinos disponíveis.'}</p>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {examTopics.map((item) => <button key={item.name} onClick={() => startTopic(item)} className="btn btn-ghost min-w-0 !justify-start !whitespace-normal text-left [overflow-wrap:anywhere]">{item.name} · {item.count} questões</button>)}
+                {examTopics.length > 0 && <p className="mt-4 text-sm font-medium">Assunto do treino</p>}
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {examTopics.map((item) => <button key={item.name} onClick={() => confirmReplacement('practice', () => startTopic(item))}
+                    className="btn btn-ghost min-w-0 !justify-start !whitespace-normal text-left [overflow-wrap:anywhere]">{item.name} · {item.count} questões</button>)}
                 </div>
               </div>
-              <div className="study-card">
-                <h2 data-study="erros" tabIndex={-1} className="font-display text-xl font-bold">Caderno de erros</h2>
-                {missed.length === 0 ? <p className="mt-1 text-sm text-muted">As questões que você errar aparecerão aqui.</p> : <>
-                  <label className="mt-2 inline-flex items-center gap-2 text-sm">
-                    Matéria
-                    <select value={errorSubject} onChange={(event) => setErrorSubject(event.target.value)} className="glass rounded-lg px-2 py-1 bg-transparent">
-                      <option value="">Todas</option>
-                      {missedSubjects.map((name) => <option key={name}>{name}</option>)}
-                    </select>
-                  </label>
-                  <button disabled={!visibleMissed.length} onClick={() => startStudy(visibleMissed, true)} className="btn btn-ghost ml-2">
-                    Refazer erros ({visibleMissed.length})
-                  </button>
-                  {!visibleMissed.length && <p className="mt-2 text-sm text-muted">Nenhuma questão errada nesta matéria.</p>}
-                  <ul className="mt-2 max-h-64 space-y-2 overflow-y-auto">
-                    {visibleMissed.map((item) => <li key={item.id}>
-                      <button onClick={() => startStudy([item], true)} className="text-left text-sm hover:underline">
-                        {item.q?.trim() ? item.q.trim().slice(0, 120) + (item.q.trim().length > 120 ? '…' : '') : 'Questão ilustrada'} · {subjectOf(item)}
-                      </button>
-                    </li>)}
-                  </ul>
-                </>}
-              </div>
-            </section>
-            <form onSubmit={generate} className="glass space-y-4 rounded-2xl p-4 sm:p-6">
-            <h2 className="font-display text-xl font-bold">Gerar exercícios com IA</h2>
-            <p className="text-sm text-muted">As questões são criadas e conferidas por IA. Use o tutor para discutir explicações ou possíveis erros.</p>
-            <div>
-              <label htmlFor="quiz-topic" className="block text-sm text-gray-600 dark:text-white/60 mb-2">Assunto</label>
-              <input
-                id="quiz-topic"
-                data-study="gerar"
-                value={topic}
-                maxLength={300}
-                onChange={(e) => setTopic(e.target.value)}
-                placeholder="Ex: Fotossíntese, Revolução Francesa, Equações do 2º grau..."
-                className="glass w-full scroll-mt-28 rounded-xl bg-transparent px-4 py-3"
-              />
-            </div>
-            <div>
-              <label htmlFor="quiz-count" className="block text-sm text-gray-600 dark:text-white/60 mb-2">Quantidade de questões</label>
-              <div className="flex items-center gap-3 flex-wrap">
-                <input
-                  id="quiz-count" type="number"
-                  min={1}
-                  max={15}
-                  value={count}
-                  onChange={(e) => setCount(Math.max(1, Math.min(15, Math.trunc(Number(e.target.value)) || 1)))}
-                  className="w-24 glass rounded-xl px-4 py-3 bg-transparent outline-none"
-                />
-                <div className="flex gap-2 flex-wrap">
-                  {[3, 5, 8, 10].map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => setCount(n)}
-                      aria-pressed={count === n}
-                      className="min-h-9 min-w-9 px-3 py-2 rounded-xl text-xs glass hover:bg-white/10"
-                    >
-                      {n}
+              <details className="study-card" open={study === 'erros' || undefined}>
+                <summary data-study="erros" className="cursor-pointer rounded-lg font-display text-lg font-semibold">
+                  Caderno de erros
+                  {missed.length > 0 && <span className="ml-2 text-sm font-normal text-muted">({missed.length})</span>}
+                </summary>
+                <div className="mt-3">
+                  {missed.length === 0 ? <p className="mt-1 text-sm text-muted">As questões que você errar aparecerão aqui.</p> : <>
+                    <label className="mt-2 inline-flex items-center gap-2 text-sm">
+                      Matéria
+                      <select value={errorSubject} onChange={(event) => setErrorSubject(event.target.value)} className="glass rounded-lg px-2 py-1 bg-transparent">
+                        <option value="">Todas</option>
+                        {missedSubjects.map((name) => <option key={name}>{name}</option>)}
+                      </select>
+                    </label>
+                    <button disabled={!visibleMissed.length} onClick={() => startStudy(visibleMissed, true)} className="btn btn-ghost ml-2">
+                      Refazer erros ({visibleMissed.length})
                     </button>
-                  ))}
+                    {!visibleMissed.length && <p className="mt-2 text-sm text-muted">Nenhuma questão errada nesta matéria.</p>}
+                    <ul className="mt-2 max-h-64 space-y-2 overflow-y-auto">
+                      {visibleMissed.map((item) => <li key={item.id}>
+                        <button onClick={() => startStudy([item], true)} className="text-left text-sm hover:underline">
+                          {item.q?.trim() ? item.q.trim().slice(0, 120) + (item.q.trim().length > 120 ? '…' : '') : 'Questão ilustrada'} · {subjectOf(item)}
+                        </button>
+                      </li>)}
+                    </ul>
+                  </>}
                 </div>
-              </div>
-            </div>
-            <button type="submit" className="btn btn-primary">
-              <Sparkles className="h-4 w-4" /> Gerar questões
-            </button>
-            </form>
-            <div className="study-card study-card-metric space-y-2">
-              <div className="font-semibold">Meta diária · {todayCount(progress)}/{progress.goal} {progress.goal === 1 ? 'questão' : 'questões'} · 🔥 {streak} {streak === 1 ? 'dia' : 'dias'}</div>
-              <label className="text-sm">Questões por dia <input aria-label="Meta diária de questões" type="number" min="1" max="200" value={progress.goal} onChange={(e) => setProgress(setDailyGoal(e.target.value))} className="w-20 ml-2 glass rounded-lg px-2 py-1 bg-transparent" /></label>
-              <div className="h-2 rounded-full bg-white/10"><div className="bar-smooth h-full rounded-full bg-neon-cyan" style={{ width: `${Math.min(100, todayCount(progress) / progress.goal * 100)}%` }} /></div>
-              <p className="text-xs text-gray-500 dark:text-white/60">Progresso salvo neste navegador.</p>
+              </details>
+            </section>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm text-muted">
+              <span>Meta de hoje · {todayCount(progress)} de {progress.goal} questões</span>
+              <Link to="/progresso" className="rounded text-accent underline underline-offset-2">Ver progresso</Link>
             </div>
           </motion.div>
         )}
@@ -454,6 +558,20 @@ export default function Quiz({ onOpenChat }) {
                     </span>
                   </button>
                   <QuestionOptionZoom question={q} index={i} onZoom={setZoom} />
+                  {show && selected && <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line px-3 py-2 text-sm">
+                    <p ref={focusOutcome} tabIndex={-1} role="status" data-question-id={q.id} className="inline-flex flex-wrap items-center gap-1.5 rounded-sm font-semibold">
+                      {isCorrect ? <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" /> :
+                        <XCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" aria-hidden="true" />}
+                      <span>{isCorrect ? 'Correto!' : 'Resposta incorreta'}</span>
+                      {!isCorrect && <span className="font-normal">Gabarito: {String.fromCharCode(65 + q.correct)}</span>}
+                    </p>
+                    <button type="button" onClick={() => {
+                      correctionDetails.current?.scrollIntoView({ block: 'start' })
+                      correctionDetails.current?.focus({ preventScroll: true })
+                    }} className="min-h-8 text-left text-accent underline underline-offset-2">
+                      Ver explicação e revisão
+                    </button>
+                  </div>}
                 </div>
               })}
             </div>
@@ -462,32 +580,18 @@ export default function Quiz({ onOpenChat }) {
 
             <AnimatePresence>
               {revealed[q.id] && (
-                <motion.div
-                  ref={focusFeedback} tabIndex={-1} aria-label="Correção da resposta"
+                <motion.section
+                  ref={correctionDetails} tabIndex={-1} aria-labelledby="quiz-correction-title"
                   initial={false}
                   animate={{ opacity: 1, y: 0 }}
-                  className={`rounded-2xl p-5 border mb-6 ${
+                  className={`rounded-2xl p-5 border mb-6 scroll-mt-28 ${
                     answers[q.id] === q.correct
                       ? 'bg-emerald-500/15 border-emerald-400/40'
                       : 'bg-rose-500/15 border-rose-400/40'
                   }`}
                 >
-                  <div className="flex items-center gap-2 mb-2">
-                    {answers[q.id] === q.correct ? (
-                      <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-                    ) : (
-                      <XCircle className="w-5 h-5 text-rose-400" />
-                    )}
-                    <span className="font-display font-bold">
-                      {answers[q.id] === q.correct ? 'Correto!' : 'Resposta incorreta'}
-                    </span>
-                  </div>
+                  <h2 id="quiz-correction-title" className="mb-2 font-display font-bold">Explicação e revisão</h2>
                   {q.explain && <FormattedExplanation text={q.explain} />}
-                   {answers[q.id] !== q.correct && (
-                    <p className="text-gray-600 dark:text-white/70 text-sm mt-2">
-                      Gabarito: <span className="font-bold text-neon-cyan">{String.fromCharCode(65 + q.correct)}</span>
-                    </p>
-                   )}
                     <div className="mt-3 space-y-2">
                       {explanations[q.id]?.pending && <p role="status" className="text-sm text-muted">A IA está preparando a explicação…</p>}
                       {explanations[q.id]?.error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{explanations[q.id].error}</p>}
@@ -500,13 +604,19 @@ export default function Quiz({ onOpenChat }) {
                     <button type="button" onClick={() => onOpenChat?.(buildQuestionContext(q, answers[q.id]))} className="btn btn-tutor mt-3 !whitespace-normal text-left"><Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />Perguntar ao tutor sobre esta questão</button>
                     <div className="mt-4 flex flex-wrap gap-2" aria-label="Definir intervalo de revisão">
                       <span className="w-full text-xs text-gray-500 dark:text-white/60">Como foi para lembrar?</span>
-                      {[['again', 'Não lembrei'], ['hard', 'Difícil'], ['good', 'Bom'], ['easy', 'Fácil']].map(([rating, label]) => <button key={rating} onClick={() => {
-                        recordResult(storedQuestion(q), answers[q.id] === q.correct, rating)
+                      {[['again', 'Não lembrei'], ['hard', 'Difícil'], ['good', 'Bom'], ['easy', 'Fácil']].map(([rating, label]) => <button key={rating} type="button" onClick={() => {
+                        if (rated[q.id] === rating) return
+                        const saved = recordResult(storedQuestion(q), answers[q.id] === q.correct, rating, {
+                          priorInterval: reviewBaselines[q.id] ?? 0,
+                          attemptId: `${sessionId}:${q.id}`,
+                          amend: true
+                        })
+                        if (!saved) { toast('Não foi possível atualizar a avaliação desta tentativa.', 'error'); return }
                         setRated((previous) => ({ ...previous, [q.id]: rating }))
                         toast(`Revisão ajustada: ${label.toLowerCase()}.`, 'success')
-                      }} disabled={Boolean(rated[q.id])} aria-pressed={rated[q.id] === rating} className="glass min-h-8 rounded-lg px-3 py-1.5 text-xs aria-pressed:border-neon-cyan disabled:cursor-default">{label}</button>)}
+                      }} aria-pressed={rated[q.id] === rating} className="glass min-h-8 rounded-lg px-3 py-1.5 text-xs aria-pressed:border-neon-cyan">{label}</button>)}
                     </div>
-                </motion.div>
+                </motion.section>
               )}
             </AnimatePresence>
 
@@ -527,21 +637,37 @@ export default function Quiz({ onOpenChat }) {
                 </button>
               ) : (
                 <button
-                  onClick={finish}
+                  onClick={requestFinish}
                   className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-neon-cyan to-neon-violet text-ink-950 font-semibold text-sm"
                 >
                   Finalizar
                 </button>
               )}
             </div>
-            <button type="button" onClick={() => setMode('config')} className="mt-4 min-h-8 text-sm text-accent underline underline-offset-2">Sair e salvar para depois</button>
+            {saveFailed && <p role="alert" className="mt-4 text-sm text-rose-700 dark:text-rose-300">
+              O navegador impediu salvar esta sessão. Suas respostas desta tentativa estão disponíveis nesta aba.
+            </p>}
+            <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
+              <button type="button" onClick={() => {
+                if (!persistDraft(snapshot)) return
+                configReturnTarget.current = quizDraftKind(snapshot)
+                setMode('config')
+              }} className="min-h-8 text-sm text-accent underline underline-offset-2">Sair e salvar para depois</button>
+              {saveFailed && <button type="button" onClick={() => setConfirmation({
+                title: 'Sair sem salvar?',
+                message: 'As alterações desta tentativa que não foram salvas serão perdidas.',
+                backLabel: 'Continuar agora',
+                confirmLabel: 'Sair sem salvar',
+                onConfirm: () => { setSaveFailed(false); setMode('config') }
+              })} className="min-h-8 text-sm text-rose-700 underline underline-offset-2 dark:text-rose-300">Sair sem salvar</button>}
+            </div>
           </motion.article>
         )}
 
         {mode === 'result' && result && (
           <motion.div key="result" {...MODE_MOTION} className="space-y-6">
             <div className="glass no-print rounded-3xl p-6 text-center sm:p-8">
-              <h2 className="mb-3 font-display text-xl font-semibold">Resultado da prática</h2>
+              <h2 ref={focusResult} tabIndex={-1} className="mb-3 scroll-mt-28 font-display text-xl font-semibold">Resultado da prática</h2>
               <div className="font-display text-6xl font-bold text-gradient mb-2">
                 {result.correctCount}/{result.total}
               </div>
@@ -552,6 +678,9 @@ export default function Quiz({ onOpenChat }) {
               <p className="mt-2 text-sm text-muted">{result.answered} respondidas · {result.total - result.answered} em branco</p>
               <div className="mt-4 flex flex-wrap justify-center gap-3">
                 {toReview.length > 0 && <button onClick={() => startStudy(toReview.map(storedQuestion), true)} className="btn btn-primary">Refazer questões erradas</button>}
+                {unanswered.length > 0 && <button onClick={() => startStudy(unanswered.map(storedQuestion), reviewing)} className="btn btn-ghost">
+                  {unanswered.length === 1 ? 'Responder questão em branco' : 'Responder questões em branco'}
+                </button>}
                 <Link to="/progresso" className="btn btn-ghost">Ver meu progresso</Link>
               </div>
             </div>
@@ -603,6 +732,7 @@ export default function Quiz({ onOpenChat }) {
         )}
       </AnimatePresence>
       <QuestionImageDialog image={zoom} onClose={() => setZoom(null)} />
+      <QuizConfirmation prompt={confirmation} onDismiss={() => setConfirmation(null)} />
     </main>
   )
 }

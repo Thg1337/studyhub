@@ -87,6 +87,7 @@ test('usa Enter nos controles sem avançar e renderiza fórmulas, figuras e impr
   await expect(question.getByRole('button', { name: 'Ver raciocínio com IA' })).toBeVisible()
   await question.getByRole('button', { name: 'Ir para questão 8', exact: true }).click()
   await question.getByRole('button', { name: 'Finalizar' }).click()
+  await page.getByRole('alertdialog', { name: 'Finalizar o treino?' }).getByRole('button', { name: 'Finalizar mesmo assim' }).click()
   await expect(page.getByText('13% de aproveitamento')).toBeVisible()
   await page.emulateMedia({ media: 'print' })
   await expect(page.getByRole('heading', { name: 'StudyHub · Questões e respostas' })).toBeVisible()

@@ -59,4 +59,3 @@ React · Vite · Tailwind CSS · Framer Motion · React Router · KaTeX
 **StudyHub** — uma questão por vez, até virar rotina.
 
 </div>
-

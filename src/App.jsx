@@ -161,10 +161,14 @@ export default function App() {
   const [chatContext, setChatContext] = useState('')
   const chatTrigger = useRef(null)
   // Mantém a página atual visível enquanto o código da próxima rota carrega.
-  const location = useDeferredValue(useLocation())
+  const requestedLocation = useLocation()
+  const location = useDeferredValue(requestedLocation)
   const contentRef = useRef(null)
   const previousPath = useRef(location.pathname)
+  const [hasNavigated, setHasNavigated] = useState(false)
   const [pageAnnouncement, setPageAnnouncement] = useState('')
+  const pendingPath = requestedLocation.pathname !== location.pathname ? requestedLocation.pathname : null
+  const animateEntrance = hasNavigated || previousPath.current !== location.pathname
   const validPath = getPageMetadata(location.pathname) !== notFoundPage
 
   function openChat(context, trigger = document.activeElement) {
@@ -184,6 +188,7 @@ export default function App() {
       return
     }
     previousPath.current = location.pathname
+    setHasNavigated(true)
 
     const content = contentRef.current
     if (!content) return
@@ -211,13 +216,13 @@ export default function App() {
         <ToastProvider>
           <div className="relative min-h-screen">
             <a href="#conteudo-principal" className="skip-link">Pular para o conteúdo principal</a>
-            <Navbar currentLocation={location} onOpenChat={openChat}
+            <Navbar currentPath={location.pathname} pendingPath={pendingPath} onOpenChat={openChat}
               scratchpadOpen={Boolean(scratchpadOpen)} onToggleScratchpad={() => setScratchpadOpen((value) => !value)}
               onPreloadRoute={preloadRoute} />
-            <span className="sr-only" role="status" aria-live="polite">{pageAnnouncement}</span>
+            <span className="sr-only" role="status" aria-live="polite">{pendingPath ? 'Carregando próxima página…' : pageAnnouncement}</span>
             <Suspense fallback={<main id="conteudo-principal" tabIndex="-1" className="px-6 pt-28"><p role="status">Carregando página…</p></main>}>
               <div ref={contentRef} key={location.pathname} id="conteudo-principal" tabIndex="-1"
-                className={location.pathname === '/' ? undefined : 'page-enter'}>
+                className={animateEntrance ? 'page-enter' : undefined}>
                 <LoadBoundary fallback={<PageNotice failed />}>
                   <Routes location={location}>
                     <Route path="/" element={

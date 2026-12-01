@@ -8,7 +8,7 @@ import { toggleFavorite, isFavorite, updateFavoriteAnswer } from '../lib/favorit
 import { recordResult } from '../lib/spaced.js'
 import { recordStudy, recordAnswer } from '../lib/progress.js'
 import { askAI } from '../lib/ai.js'
-import { EXAM_HISTORY_KEY, migrateExamReviewIds, readExamHistory, readExamDraft, saveExamDraft, saveExamTimer } from '../lib/examStorage.js'
+import { EXAM_DRAFT_KEY, examDraftOwnedByPage, examWasActiveInTab, migrateExamReviewIds, readExamHistory, readExamDraft, saveExamDraft, saveExamHistory, saveExamTimer, setExamActiveInTab } from '../lib/examStorage.js'
 import { areaLabels, examAreas, examFormats, examYears, loadExamYear, officialExamSchedule, officialExamUrl, recentExamYears } from '../lib/enemBank.js'
 import { recentExamFiles, recentQuestions } from '../lib/recentEnem.js'
 import { estimatePerformance } from '../lib/score.js'
@@ -27,7 +27,12 @@ function ExamExplanation({ text }) {
 }
 
 const TIME_PER_QUESTION_MS = 180_000
-const focusConfigHeading = (heading) => { heading?.focus() }
+const focusPanel = (heading) => {
+  if (!heading) return
+  heading.focus({ preventScroll: true })
+  heading.scrollIntoView({ block: 'start' })
+}
+const readFormat = (draft) => Object.hasOwn(examFormats, draft?.format) ? draft.format : draft?.realExamMode ? 'combined' : 'custom'
 const MODE_MOTION = {
   initial: { y: 6 },
   animate: { y: 0 },
@@ -51,10 +56,17 @@ function shuffle(items) {
   return result
 }
 
-function writeHistory(entry) {
-  try {
-    localStorage.setItem(EXAM_HISTORY_KEY, JSON.stringify([entry, ...readExamHistory()].slice(0, 20)))
-  } catch { /* o resultado atual segue disponível */ }
+function buildExamResult(questions, answers) {
+  const responses = questions.map((question) => ({
+    ...question, source: 'simulado', correctIndex: question.correct, correct: answers[question.id] === question.correct
+  }))
+  const overall = estimatePerformance(responses)
+  const areas = Object.fromEntries([...new Set(questions.map((question) => question.area))]
+    .map((area) => [area, estimatePerformance(responses.filter((item) => item.area === area))]))
+  return {
+    responses, overall, areas, correctCount: overall.correct, total: responses.length,
+    unanswered: questions.filter((question) => answers[question.id] === undefined).length
+  }
 }
 
 function toStudyItem(question, selected) {
@@ -82,13 +94,14 @@ function Choice({ selected, onClick, children }) {
 }
 
 export default function Simulados({ onOpenChat }) {
-  const [draft] = React.useState(readExamDraft)
-  const [mode, setMode] = React.useState(draft ? 'exam' : 'intro')
+  const [draft, setDraft] = React.useState(readExamDraft)
+  const [id, setId] = React.useState(draft?.id)
+  const [mode, setMode] = React.useState(() => examWasActiveInTab(draft) ? 'exam' : 'intro')
   const [guideOpen, setGuideOpen] = React.useState(false)
   const [language, setLanguage] = React.useState(draft?.language ?? 'ingles')
   const [mixYears, setMixYears] = React.useState(true)
   const [selectedYear, setSelectedYear] = React.useState('2023')
-  const [format, setFormat] = React.useState(Object.hasOwn(examFormats, draft?.format) ? draft.format : draft?.realExamMode ? 'combined' : 'custom')
+  const [format, setFormat] = React.useState(readFormat(draft))
   const examFormat = examFormats[format]
   const realExamMode = Boolean(examFormat.seconds)
   const [totalTimeLeft, setTotalTimeLeft] = React.useState(() => draft?.deadline ? Math.max(0, Math.ceil((draft.deadline - Date.now()) / 1000)) : 0)
@@ -101,6 +114,7 @@ export default function Simulados({ onOpenChat }) {
   const [answers, setAnswers] = React.useState(draft?.answers ?? {})
   const [current, setCurrent] = React.useState(draft?.current ?? 0)
   const [result, setResult] = React.useState(null)
+  const [viewingHistory, setViewingHistory] = React.useState(false)
   const [error, setError] = React.useState('')
   const [loadingMsg, setLoadingMsg] = React.useState('')
   const [millisecondsByQuestion, setMillisecondsByQuestion] = React.useState(draft?.millisecondsByQuestion ?? {})
@@ -109,7 +123,8 @@ export default function Simulados({ onOpenChat }) {
   const [deadline, setDeadline] = React.useState(draft?.deadline ?? null)
   const [explanations, setExplanations] = React.useState({})
   const [explaining, setExplaining] = React.useState({})
-  const [finishPrompt, setFinishPrompt] = React.useState(false)
+  const [dialogAction, setDialogAction] = React.useState('')
+  const [storageMessage, setStorageMessage] = React.useState('')
   const [openReviews, setOpenReviews] = React.useState({})
   const [printing, setPrinting] = React.useState(false)
   const [loadingWarning, setLoadingWarning] = React.useState(draft?.loadingWarning ?? '')
@@ -123,6 +138,8 @@ export default function Simulados({ onOpenChat }) {
   const activeVisit = React.useRef(null)
   const durationByQuestion = React.useRef(draft?.durationByQuestion || {})
   const finishing = React.useRef(false)
+  const persistence = React.useRef(null)
+  const claimOnMount = React.useRef(mode === 'exam' && !examDraftOwnedByPage(draft))
   const [, refreshFavorite] = React.useState(0)
   const q = questions[current]
   const currentId = q?.id
@@ -133,8 +150,46 @@ export default function Simulados({ onOpenChat }) {
   const areas = examFormat.areas || selectedDisciplines
   const selectedRecent = !mixYears && recentExamYears.includes(selectedYear)
 
-  useModalFocus(finishPrompt, confirmDialog, cancelFinish, () => setFinishPrompt(false))
+  useModalFocus(Boolean(dialogAction), confirmDialog, cancelFinish, () => setDialogAction(''))
   React.useEffect(() => () => loadController.current?.abort(), [])
+
+  const onDraftConflict = React.useCallback(() => {
+    persistence.current = 'conflict'
+    setExamActiveInTab(null)
+    setDraft(readExamDraft())
+    setDialogAction('')
+    setStorageMessage('O rascunho mudou em outra aba. Retome a versão mais recente se houver uma em andamento.')
+    setMode('intro')
+  }, [])
+
+  const reportDraftSave = React.useCallback((status) => {
+    if (status === 'conflict') {
+      onDraftConflict()
+      return
+    }
+    persistence.current = status
+    setStorageMessage(status === 'tab' ? 'O navegador só conseguiu salvar nesta aba. Mantenha-a aberta para retomar.' :
+      status ? '' : 'O navegador não conseguiu salvar o rascunho. Conclua o simulado antes de fechar a aba.')
+  }, [onDraftConflict])
+
+  React.useEffect(() => {
+    if (mode !== 'exam' || !claimOnMount.current) return
+    claimOnMount.current = false
+    const latest = readExamDraft()
+    if (latest?.id !== id) onDraftConflict()
+    else reportDraftSave(saveExamDraft(latest, { claim: true }))
+  }, [id, mode, onDraftConflict, reportDraftSave])
+
+  React.useEffect(() => {
+    const handleStorage = (event) => {
+      if (event.key !== EXAM_DRAFT_KEY) return
+      const latest = readExamDraft()
+      if (mode === 'exam' && (!latest || latest.id !== id || !examDraftOwnedByPage(latest))) onDraftConflict()
+      else if (mode === 'intro') setDraft(latest)
+    }
+    window.addEventListener('storage', handleStorage)
+    return () => window.removeEventListener('storage', handleStorage)
+  }, [id, mode, onDraftConflict])
   React.useEffect(() => {
     if (mode !== 'result') return
     const prepare = () => flushSync(() => setPrinting(true))
@@ -178,7 +233,7 @@ export default function Simulados({ onOpenChat }) {
     const persistVisit = () => {
       stopVisit()
       const saved = readExamDraft()
-      if (saved) saveExamDraft({ ...saved, durationByQuestion: durationByQuestion.current })
+      if (saved?.id === id && examDraftOwnedByPage(saved)) saveExamDraft({ ...saved, durationByQuestion: durationByQuestion.current })
     }
     updateVisit()
     window.addEventListener('pageshow', updateVisit)
@@ -194,18 +249,18 @@ export default function Simulados({ onOpenChat }) {
       window.removeEventListener('pagehide', persistVisit)
       document.removeEventListener('visibilitychange', updateVisit)
     }
-  }, [mode, currentId, stopVisit])
+  }, [mode, currentId, id, stopVisit])
 
-  const syncTimer = React.useCallback(() => {
+  const syncTimer = React.useCallback((updateView = true) => {
     if (!activeTimer.current) return
     const { id, startedAt } = activeTimer.current
     const now = Date.now()
     activeTimer.current.startedAt = now
     const remaining = Math.max(0, (timerStore.current[id] ?? TIME_PER_QUESTION_MS) - Math.max(0, now - startedAt))
     timerStore.current = { ...timerStore.current, [id]: remaining }
-    setMillisecondsByQuestion(timerStore.current)
-    saveExamTimer(timerStore.current)
-  }, [])
+    if (updateView) setMillisecondsByQuestion(timerStore.current)
+    saveExamTimer(timerStore.current, id)
+  }, [id])
 
   function goToQuestion(index) {
     if (index < 0 || index >= questions.length || index === current) return
@@ -213,12 +268,16 @@ export default function Simulados({ onOpenChat }) {
     setCurrent(index)
   }
 
-  React.useEffect(() => {
-    if (mode === 'exam') saveExamDraft({
-      questions, answers, current, timerOn, format, language, deadline, yearsUsed, selectedDisciplines,
+  const currentDraft = React.useCallback(() => ({
+      id, questions, answers, current, timerOn, format, language, deadline, yearsUsed, selectedDisciplines,
       loadingWarning, durationByQuestion: durationByQuestion.current
-    })
-  }, [mode, questions, answers, current, timerOn, format, language, deadline, yearsUsed, selectedDisciplines, loadingWarning])
+  }), [id, questions, answers, current, timerOn, format, language, deadline, yearsUsed, selectedDisciplines, loadingWarning])
+
+  React.useEffect(() => {
+    if (mode === 'exam' && persistence.current !== 'conflict') {
+      reportDraftSave(saveExamDraft(currentDraft(), { requiresExisting: Boolean(persistence.current) }))
+    }
+  }, [mode, currentDraft, reportDraftSave])
 
   React.useEffect(() => {
     if (mode !== 'exam' || !timerActive || !currentId || expired) return
@@ -226,6 +285,7 @@ export default function Simulados({ onOpenChat }) {
     const interval = setInterval(syncTimer, 1000)
     window.addEventListener('pagehide', syncTimer)
     return () => {
+      syncTimer(false)
       activeTimer.current = null
       clearInterval(interval)
       window.removeEventListener('pagehide', syncTimer)
@@ -322,7 +382,22 @@ export default function Simulados({ onOpenChat }) {
       }
       if (candidates.some((item) => item.adapted)) warnings.push('Este simulado inclui questões adaptadas dos cadernos oficiais.')
       if (!realExamMode && quantity !== 9999 && candidates.length < goal) warnings.push('Foram encontradas ' + candidates.length + ' questões para estes filtros.')
-      setLoadingWarning(warnings.join(' '))
+      if (readExamDraft()) {
+        onDraftConflict()
+        return
+      }
+      const nextId = crypto.randomUUID()
+      const nextDeadline = realExamMode ? Date.now() + examFormat.seconds * 1000 : null
+      const warning = warnings.join(' ')
+      const status = saveExamDraft({
+        id: nextId, questions: candidates, answers: {}, current: 0, timerOn, format, language, deadline: nextDeadline,
+        yearsUsed: years, selectedDisciplines, loadingWarning: warning, millisecondsByQuestion: {}
+      })
+      reportDraftSave(status)
+      if (status === 'conflict') return
+      setExamActiveInTab(nextId)
+      setId(nextId)
+      setLoadingWarning(warning)
       migrateExamReviewIds(candidates)
       setYearsUsed(years)
       setQuestions(candidates)
@@ -330,17 +405,17 @@ export default function Simulados({ onOpenChat }) {
       setCurrent(0)
       timerStore.current = {}
       setMillisecondsByQuestion({})
-      saveExamTimer({})
       skipped.current.clear()
       durationByQuestion.current = {}
       finishing.current = false
       setResult(null)
+      setViewingHistory(false)
       setShowOnlyWrong(false)
       setOpenReviews({})
       setExplanations({})
       setExplaining({})
       setTotalTimeLeft(examFormat.seconds || 0)
-      setDeadline(realExamMode ? Date.now() + examFormat.seconds * 1000 : null)
+      setDeadline(nextDeadline)
       setMode('exam')
     } catch (error) {
       if (controller.signal.aborted) return
@@ -361,53 +436,125 @@ export default function Simulados({ onOpenChat }) {
   const finish = React.useCallback(() => {
     if (finishing.current) return
     finishing.current = true
+    const status = saveExamDraft(null, { id, requiresExisting: Boolean(persistence.current) })
+    if (status === 'conflict') {
+      finishing.current = false
+      onDraftConflict()
+      return
+    }
     stopVisit()
-    saveExamDraft(null)
+    setDraft(null)
     setDeadline(null)
-    setFinishPrompt(false)
-    const responses = questions.map((question) => ({
-      ...question, source: 'simulado', correctIndex: question.correct, correct: answers[question.id] === question.correct
-    }))
-    const overall = estimatePerformance(responses)
-    const areaResults = Object.fromEntries([...new Set(questions.map((question) => question.area))]
-      .map((area) => [area, estimatePerformance(responses.filter((item) => item.area === area))]))
-    for (const item of responses) {
+    setDialogAction('')
+    const outcome = buildExamResult(questions, answers)
+    for (const item of outcome.responses) {
       if (answers[item.id] === undefined) continue
       recordResult(toStudyItem(item, answers[item.id]), item.correct)
       recordAnswer({ subject: item.area, correct: item.correct, source: 'simulado', durationMs: durationByQuestion.current[item.id] || 0 })
     }
-    const answered = responses.length - unanswered
+    const answered = outcome.total - outcome.unanswered
     if (answered) recordStudy(answered)
-    writeHistory({
+    const saved = saveExamHistory({
+      id,
       date: new Date().toLocaleString('pt-BR'),
       year: yearsUsed.join(', '),
-      overall: overall.score,
+      overall: outcome.overall.score,
       method: 'performance-v2',
-      correctCount: overall.correct,
-      total: responses.length,
-      disciplines: examFormats[format].areas || selectedDisciplines
+      correctCount: outcome.correctCount,
+      total: outcome.total,
+      disciplines: examFormats[format].areas || selectedDisciplines,
+      questions: questions.map((item) => ({ ...toStudyItem(item, answers[item.id]), id: item.id, answerKeyUrl: item.answerKeyUrl }))
     })
+    setStorageMessage(saved === 'full' ? '' : saved ? 'O navegador salvou a pontuação. Baixe o gabarito para guardar as questões e respostas.' :
+      'Não foi possível salvar este simulado. Baixe o gabarito para guardar o resultado.')
     setHistory(readExamHistory())
-    setResult({ overall, areas: areaResults, correctCount: overall.correct, total: responses.length, responses, unanswered })
+    setResult(outcome)
     setMode('result')
-  }, [questions, answers, yearsUsed, selectedDisciplines, format, stopVisit, unanswered])
+  }, [id, questions, answers, yearsUsed, selectedDisciplines, format, stopVisit, onDraftConflict])
 
   const finishRef = React.useRef(finish)
   React.useLayoutEffect(() => { finishRef.current = finish }, [finish])
 
   const requestFinish = () => {
-    if (unanswered) setFinishPrompt(true)
+    if (unanswered) setDialogAction('finish')
     else finish()
   }
 
+  const suspendExam = () => {
+    syncTimer()
+    stopVisit()
+    const status = saveExamDraft({ ...currentDraft(), millisecondsByQuestion: timerStore.current })
+    reportDraftSave(status)
+    if (!status || status === 'conflict') return
+    setExamActiveInTab(null)
+    setDraft(readExamDraft())
+    setMode('intro')
+  }
+
+  const resumeExam = () => {
+    const latest = readExamDraft()
+    if (!latest) {
+      onDraftConflict()
+      return
+    }
+    const status = saveExamDraft(latest, { claim: true, requiresExisting: true })
+    reportDraftSave(status)
+    if (!status || status === 'conflict') return
+    setExamActiveInTab(latest.id)
+    setDraft(latest)
+    setId(latest.id)
+    setFormat(readFormat(latest))
+    setLanguage(latest.language || 'ingles')
+    setTimerOn(latest.timerOn ?? true)
+    setSelectedDisciplines(latest.selectedDisciplines)
+    setQuestions(latest.questions)
+    setAnswers(latest.answers)
+    setCurrent(latest.current)
+    setYearsUsed(latest.yearsUsed)
+    setLoadingWarning(latest.loadingWarning || '')
+    setDeadline(latest.deadline || null)
+    setTotalTimeLeft(latest.deadline ? Math.max(0, Math.ceil((latest.deadline - Date.now()) / 1000)) : 0)
+    const timer = latest.millisecondsByQuestion || {}
+    timerStore.current = timer
+    setMillisecondsByQuestion(timer)
+    skipped.current = new Set(Object.keys(timer).filter((key) => timer[key] === 0))
+    durationByQuestion.current = latest.durationByQuestion || {}
+    finishing.current = false
+    setViewingHistory(false)
+    setMode('exam')
+  }
+
+  const discardExam = () => {
+    const status = saveExamDraft(null, { claim: true, id: draft.id, requiresExisting: true })
+    reportDraftSave(status)
+    setDialogAction('')
+    if (status && status !== 'conflict') setDraft(null)
+  }
+
+  const reviewAttempt = (item) => {
+    const submitted = Object.fromEntries(item.questions.flatMap((question) => (
+      Number.isInteger(question.userAnswer) ? [[question.id, question.userAnswer]] : []
+    )))
+    setAnswers(submitted)
+    setResult(buildExamResult(item.questions, submitted))
+    setOpenReviews({})
+    setShowOnlyWrong(false)
+    setExplanations({})
+    setExplaining({})
+    setViewingHistory(true)
+    setStorageMessage('')
+    setMode('result')
+  }
+
   const reset = () => {
-    saveExamDraft(null)
+    setDraft(readExamDraft())
     setQuestions([])
     setAnswers({})
     setCurrent(0)
     setResult(null)
     setExplanations({})
     setDeadline(null)
+    setStorageMessage('')
     setMode('intro')
   }
 
@@ -423,12 +570,24 @@ export default function Simulados({ onOpenChat }) {
       <StudyPageHeader description="Treine com questões oficiais e acompanhe seus acertos por área.">
         Simulados do <span className="text-gradient">ENEM</span>
       </StudyPageHeader>
+      {storageMessage && <p role="status" className="study-card mb-4 text-sm text-muted">{storageMessage}</p>}
 
       <AnimatePresence mode="wait">
         {mode === 'intro' && (
           <motion.div key="intro" {...MODE_MOTION} className="space-y-8">
-            <section aria-labelledby="simulado-formatos">
-              <h2 id="simulado-formatos" className="mb-3 font-display text-xl font-bold">Escolha o formato</h2>
+            {draft ? <section className="study-card space-y-3" aria-labelledby="simulado-rascunho">
+              <h2 id="simulado-rascunho" tabIndex={-1} ref={focusPanel} className="scroll-mt-28 font-display text-xl font-bold">Simulado em andamento</h2>
+              <p className="text-sm text-muted">
+                {examFormats[readFormat(draft)].label} · {Object.keys(draft.answers).length} de {draft.questions.length} respondidas
+              </p>
+              {draft.deadline ? <p className="text-sm text-muted">O cronômetro geral segue correndo ao sair, inclusive depois de fechar a aba.</p> :
+                draft.timerOn && <p className="text-sm text-muted">O cronômetro por questão pausa enquanto você estiver fora do simulado.</p>}
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button type="button" onClick={resumeExam} className="btn btn-primary">Retomar simulado</button>
+                <button type="button" onClick={() => setDialogAction('discard')} className="btn btn-ghost">Descartar rascunho</button>
+              </div>
+            </section> : <section aria-labelledby="simulado-formatos">
+              <h2 id="simulado-formatos" tabIndex={-1} ref={focusPanel} className="mb-3 scroll-mt-28 font-display text-xl font-bold">Escolha o formato</h2>
               <div className="grid gap-3 md:grid-cols-3">
                 {[
                   ['first', 'Linguagens e Ciências Humanas'],
@@ -447,7 +606,7 @@ export default function Simulados({ onOpenChat }) {
                   </button>
                 ))}
               </div>
-            </section>
+            </section>}
 
             <section className="study-card" aria-labelledby="enem-edicoes">
               <h2 id="enem-edicoes" className="font-display text-xl font-bold">Provas recentes do Inep</h2>
@@ -536,12 +695,17 @@ export default function Simulados({ onOpenChat }) {
                 </div>
                 <div className="space-y-2 max-h-[260px] overflow-y-auto scrollbar-thin pr-1">
                   {history.map((h, i) => (
-                    <div key={i} className="flex items-center justify-between p-3 rounded-xl bg-white/5 text-sm">
+                    <div key={h.id || i} className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-white/5 text-sm">
                       <div>
-                        <div className="font-medium">{h.year} · {h.total} questões</div>
+                        <div className="font-medium">{h.year} · {h.total} {h.total === 1 ? 'questão' : 'questões'}</div>
                         <div className="text-xs text-gray-500 dark:text-white/50">{h.date} · {h.disciplines.map((area) => areaLabels[area] || area).join(', ')}</div>
+                        {!h.questions && <p className="mt-1 text-xs text-muted">Resumo da tentativa</p>}
                       </div>
-                      <div className="font-display font-bold text-neon-cyan">{h.overall} {h.method !== 'performance-v2' && <span className="text-xs font-normal">método anterior</span>}</div>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <div className="font-display font-bold text-neon-cyan">{h.overall} {h.method !== 'performance-v2' && <span className="text-xs font-normal">método anterior</span>}</div>
+                        {h.questions && <button type="button" onClick={() => reviewAttempt(h)} aria-label={'Rever gabarito de ' + h.date}
+                          className="btn btn-ghost">Rever gabarito</button>}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -552,7 +716,7 @@ export default function Simulados({ onOpenChat }) {
 
         {mode === 'config' && (
           <motion.div key="config" {...MODE_MOTION} className="study-card space-y-6">
-            <h2 tabIndex={-1} ref={focusConfigHeading} className="font-display text-2xl font-bold">Configurar simulado</h2>
+            <h2 tabIndex={-1} ref={focusPanel} className="scroll-mt-28 font-display text-2xl font-bold">Configurar simulado</h2>
 
             <StudyOptions title="Formato">
               {Object.entries(examFormats).map(([key, item]) => (
@@ -647,7 +811,7 @@ export default function Simulados({ onOpenChat }) {
           <motion.div key="exam" {...MODE_MOTION} className="study-card">
             {loadingWarning && <p role="status" className="mb-4 text-sm text-muted">{loadingWarning}</p>}
             <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
-              <p className="text-sm text-muted">Questão {current + 1} de {questions.length} · {q.area} · ENEM {q.year}{q.adapted && ' · Adaptada'}</p>
+              <p tabIndex={-1} ref={focusPanel} className="scroll-mt-28 text-sm text-muted">Questão {current + 1} de {questions.length} · {q.area} · ENEM {q.year}{q.adapted && ' · Adaptada'}</p>
               <div className="flex flex-wrap items-center gap-3">
                 <button type="button" onClick={() => {
                   toggleFavorite(toStudyItem(q, answers[q.id]))
@@ -696,13 +860,18 @@ export default function Simulados({ onOpenChat }) {
               {current === questions.length - 1 && <button type="button" onClick={requestFinish} className="btn btn-primary">Finalizar e corrigir</button>}
             </div>
             {current < questions.length - 1 && <button type="button" onClick={requestFinish} className="mt-5 text-sm underline no-print">Finalizar simulado</button>}
+            <div className="mt-5 flex flex-wrap items-center gap-3 no-print">
+              <button type="button" onClick={suspendExam} className="btn btn-ghost">Sair e retomar depois</button>
+              {timerOn || deadline ? <p className="text-sm text-muted">{realExamMode ? 'O cronômetro geral continua ao sair.' :
+                'O cronômetro por questão pausa ao sair.'}</p> : null}
+            </div>
           </motion.div>
         )}
 
         {mode === 'result' && result && (
           <motion.div key="result" {...MODE_MOTION} className="space-y-6">
             <section className="glass rounded-3xl p-6 sm:p-8 text-center" aria-labelledby="resultado-simulado">
-              <h2 id="resultado-simulado" className="font-display text-2xl font-bold">Resultado do simulado</h2>
+              <h2 id="resultado-simulado" tabIndex={-1} ref={focusPanel} className="scroll-mt-28 font-display text-2xl font-bold">Resultado do simulado</h2>
               <p className="my-3 font-display text-5xl font-bold text-gradient">{result.correctCount} de {result.total}</p>
               <p className="text-sm text-muted">Acertos{result.unanswered ? ' · Em branco: ' + result.unanswered : ''}</p>
               <p className="mt-5 text-sm">Índice diagnóstico {result.overall.score} de 1000 · Faixa estimada {result.overall.low}–{result.overall.high}</p>
@@ -783,23 +952,28 @@ export default function Simulados({ onOpenChat }) {
             </section>
 
             <div className="flex justify-center gap-3 flex-wrap no-print">
-              <button type="button" onClick={reset} className="btn btn-ghost"><RotateCcw className="w-4 h-4" /> Fazer outro simulado</button>
+              <button type="button" onClick={reset} className="btn btn-ghost"><RotateCcw className="w-4 h-4" /> {viewingHistory ? 'Voltar aos simulados' : 'Fazer outro simulado'}</button>
               <button type="button" onClick={() => window.print()} className="btn btn-primary">Salvar como PDF</button>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
       <QuestionImageDialog image={openImage} onClose={() => setOpenImage(null)} />
-      {finishPrompt && <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-black/65 p-4">
+      {dialogAction && <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-black/65 p-4">
         <section ref={confirmDialog} role="dialog" aria-modal="true" aria-labelledby="confirm-exam-title" aria-describedby="confirm-exam-description"
           className="w-full max-w-md rounded-3xl border border-line bg-white p-6 text-gray-900 shadow-xl dark:bg-ink-900 dark:text-white">
-          <h2 id="confirm-exam-title" className="font-display text-xl font-bold">Finalizar simulado?</h2>
+          <h2 id="confirm-exam-title" className="font-display text-xl font-bold">{dialogAction === 'discard' ? 'Descartar simulado em andamento?' : 'Finalizar simulado?'}</h2>
           <p id="confirm-exam-description" className="mt-3 text-muted">
-            {unanswered === 1 ? 'Ainda há uma questão em branco.' : 'Ainda há ' + unanswered + ' questões em branco.'} Você pode voltar e responder antes de corrigir.
+            {dialogAction === 'discard' ? 'As respostas desta tentativa serão apagadas.' :
+              (unanswered === 1 ? 'Ainda há uma questão em branco.' : 'Ainda há ' + unanswered + ' questões em branco.') + ' Você pode voltar e responder antes de corrigir.'}
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <button type="button" ref={cancelFinish} className="btn btn-ghost" onClick={() => setFinishPrompt(false)}>Continuar respondendo</button>
-            <button type="button" className="btn btn-primary" onClick={finish}>Finalizar mesmo assim</button>
+            <button type="button" ref={cancelFinish} className="btn btn-ghost" onClick={() => setDialogAction('')}>
+              {dialogAction === 'discard' ? 'Manter rascunho' : 'Continuar respondendo'}
+            </button>
+            <button type="button" className="btn btn-primary" onClick={dialogAction === 'discard' ? discardExam : finish}>
+              {dialogAction === 'discard' ? 'Descartar rascunho' : 'Finalizar mesmo assim'}
+            </button>
           </div>
         </section>
       </div>}

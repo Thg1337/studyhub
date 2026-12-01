@@ -17,7 +17,8 @@ export default function ChatAI({ open, onClose, context, returnFocusTo }) {
   const [messages, setMessages] = React.useState([])
   const [input, setInput] = React.useState('')
   const [typing, setTyping] = React.useState(false)
-  const [sendError, setSendError] = React.useState('')
+  const [sendError, setSendError] = React.useState(null)
+  const [cooldown, setCooldown] = React.useState(null)
   const reduceMotion = useReducedMotion()
   const scrollRef = React.useRef(null)
   const dialogRef = React.useRef(null)
@@ -25,12 +26,15 @@ export default function ChatAI({ open, onClose, context, returnFocusTo }) {
   const inputRef = React.useRef(null)
   const requestRef = React.useRef(null)
   const followScroll = React.useRef(true)
+  const isRateLimited = cooldown?.retryAt > Date.now()
+  const errorText = isRateLimited ? cooldown.message : sendError?.retryAt
+    ? 'O período de espera terminou. Você já pode tentar novamente.' : sendError?.message
   useModalFocus(open, dialogRef, closeButtonRef, onClose, returnFocusTo)
 
   React.useEffect(() => {
     followScroll.current = true
     setTyping(false)
-    setSendError('')
+    setSendError(null)
     setInput('')
     setMessages([{
       role: 'assistant',
@@ -43,18 +47,30 @@ export default function ChatAI({ open, onClose, context, returnFocusTo }) {
   }, [context])
 
   React.useEffect(() => {
+    if (!cooldown) return
+    let timer
+    const checkRetryTime = () => {
+      const remaining = cooldown.retryAt - Date.now()
+      if (remaining > 0) timer = setTimeout(checkRetryTime, Math.min(remaining, 2147483647))
+      else setCooldown(null)
+    }
+    checkRetryTime()
+    return () => clearTimeout(timer)
+  }, [cooldown])
+
+  React.useEffect(() => {
     if (open && followScroll.current && scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight
     }
-  }, [messages, typing, open, sendError])
+  }, [messages, typing, open, errorText])
 
   const requestReply = async (nextMessages) => {
-    if (requestRef.current) return
+    if (requestRef.current || cooldown?.retryAt > Date.now()) return
     const controller = new AbortController()
     requestRef.current = controller
     followScroll.current = true
     setMessages(nextMessages)
-    setSendError('')
+    setSendError(null)
     setTyping(true)
 
     try {
@@ -62,6 +78,7 @@ export default function ChatAI({ open, onClose, context, returnFocusTo }) {
         ? `${SYSTEM_PROMPT}\n\nContexto atual (questão/assunto que o aluno está estudando):\n${context}`
         : SYSTEM_PROMPT
       const apiMessages = nextMessages.slice(1)
+        .filter((message) => !message.failed)
         .slice(-8)
         .map((m) => ({ role: m.role, content: m.text }))
 
@@ -72,7 +89,11 @@ export default function ChatAI({ open, onClose, context, returnFocusTo }) {
       if (requestRef.current !== controller) return
       setMessages((history) => [...history, { role: 'assistant', text: reply, renderMarkdown: true }])
     } catch (err) {
-      if (requestRef.current === controller) setSendError(err.message)
+      if (requestRef.current === controller) {
+        setMessages((history) => [...history.slice(0, -1), { ...history.at(-1), failed: true }])
+        setSendError(err)
+        if (err.retryAt > Date.now()) setCooldown(err)
+      }
     } finally {
       if (requestRef.current === controller) {
         requestRef.current = null
@@ -84,11 +105,10 @@ export default function ChatAI({ open, onClose, context, returnFocusTo }) {
   function send(event) {
     event.preventDefault()
     const text = input.trim()
-    if (!text || requestRef.current) return
-    const history = sendError ? messages.slice(0, -1) : messages
+    if (!text || requestRef.current || cooldown?.retryAt > Date.now()) return
     setInput('')
     inputRef.current?.focus()
-    requestReply([...history, { role: 'user', text }])
+    requestReply([...messages, { role: 'user', text }])
   }
 
   return (
@@ -170,6 +190,7 @@ export default function ChatAI({ open, onClose, context, returnFocusTo }) {
                           </React.Suspense>
                         </LoadBoundary>
                       ) : <p className="whitespace-pre-wrap break-words">{m.text}</p>}
+                      {m.failed && <p className="mt-1 text-xs font-semibold">Sem resposta</p>}
                     </div>
                     {m.role === 'user' && (
                       <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
@@ -207,13 +228,13 @@ export default function ChatAI({ open, onClose, context, returnFocusTo }) {
 
             {/* input */}
             <form onSubmit={send} className="p-4 border-t border-gray-200 dark:border-white/10">
-              {sendError && (
-                <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-                  <p role="alert" className="text-muted">{sendError}</p>
-                  <button type="button" className="btn btn-ghost" onClick={() => {
+              {errorText && (
+                <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  <p role="alert" className="text-muted">{errorText}</p>
+                  {sendError && <button type="button" disabled={isRateLimited} className="btn btn-ghost !px-3 !py-1.5 disabled:opacity-50" onClick={() => {
                     inputRef.current?.focus()
-                    requestReply(messages)
-                  }}>Reenviar mensagem</button>
+                    requestReply([...messages.slice(0, -1), { ...messages.at(-1), failed: false }])
+                  }}>Reenviar mensagem</button>}
                 </div>
               )}
               <div className="flex items-center gap-2 glass rounded-2xl px-4 py-2">
@@ -229,7 +250,7 @@ export default function ChatAI({ open, onClose, context, returnFocusTo }) {
                 <button
                   type="submit"
                   aria-label="Enviar mensagem"
-                  disabled={!input.trim() || typing}
+                  disabled={!input.trim() || typing || isRateLimited}
                   className="shrink-0 w-9 h-9 rounded-xl bg-gradient-to-r from-neon-cyan to-neon-violet flex items-center justify-center text-ink-950 hover:opacity-90 transition-opacity disabled:opacity-50"
                 >
                   <Send className="w-4 h-4" />

@@ -17,6 +17,23 @@ const wrongKey = {
   correct: 2
 }
 
+test('deixa o assunto livre visível no celular e mantém os atalhos', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/quiz/Matem%C3%A1tica')
+  const topic = page.getByLabel('Assunto', { exact: true })
+  await expect(topic).toBeVisible()
+  await expect(topic).toHaveValue('')
+  await expect(page.locator('details[open]')).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+
+  await page.goto('/quiz/Matem%C3%A1tica?estudo=gerar&topic=Fra%C3%A7%C3%B5es')
+  await expect(topic).toBeFocused()
+  await expect(topic).toHaveValue('Frações')
+
+  await page.goto('/quiz/Matem%C3%A1tica?estudo=erros')
+  await expect(page.getByText('As questões que você errar aparecerão aqui.')).toBeVisible()
+})
+
 test('gera a Prática com questões distintas e gabaritos confirmados', async ({ page }) => {
   const responses = [
     [distinction, repeated, wrongKey, { ...practice, opts: ['mau', ' MAL ', 'mal', 'má', 'maus'] }],
@@ -34,8 +51,8 @@ test('gera a Prática com questões distintas e gabaritos confirmados', async ({
     await route.fulfill({ json: { choices: [{ finish_reason: 'stop', message: { content } }] } })
   })
   await page.goto('/quiz/Matem%C3%A1tica')
-  await page.getByLabel('Assunto').fill('Diferença entre mal e mau')
-  await page.getByRole('button', { name: '3', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Assunto', exact: true }).fill('Diferença entre mal e mau')
+  await page.getByLabel('Quantidade de questões').selectOption('3')
   await page.getByRole('button', { name: 'Gerar questões' }).click()
 
   await expect(page.getByText('Questão 1 de 2')).toBeVisible()
