@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, ArrowUpRight, Sparkles } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 
 const studyLinks = [
   { to: '/explore', label: 'Explorar matérias' },
@@ -20,9 +20,7 @@ export default function Footer() {
       <div className="mx-auto grid max-w-7xl gap-10 px-6 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
           <Link to="/" className="inline-flex items-center gap-2.5" aria-label="StudyHub — início">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-neon-cyan text-ink-950">
-              <Sparkles className="h-4 w-4" />
-            </span>
+            <img src="/studyhub-mark.svg" alt="" width="32" height="32" className="h-8 w-8 rounded-lg" />
             <span className="font-display text-lg font-bold tracking-tight text-fg">StudyHub</span>
           </Link>
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted">

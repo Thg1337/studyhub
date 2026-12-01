@@ -1,61 +1,67 @@
 <div align="center">
 
-<h1>StudyHub</h1>
+<img src="./public/studyhub-mark.svg" alt="Marca StudyHub: livro aberto em verde sobre fundo escuro" width="72" height="72" />
 
-<h3>Estude mais rápido. Entenda de verdade.</h3>
+# StudyHub
 
-<p>Questões reais do ENEM, simulados e revisão inteligente em um só lugar.</p>
+### Estude com método para o ENEM.
 
-<p><strong>Gratuito · Sem cadastro · Feito para estudar no seu ritmo</strong></p>
+Questões reais, simulados e revisão em um espaço de estudo gratuito e sem cadastro.
 
-<p><a href="https://studyhub-sage-phi.vercel.app">Acessar o StudyHub</a> · <a href="#o-que-você-encontra-aqui">Conheça os recursos</a> · <a href="#como-executar">Rode localmente</a></p>
+[Acessar o StudyHub](https://studyhub-sage-phi.vercel.app) · [Explorar recursos](#recursos) · [Executar localmente](#executar-localmente)
+
+[![StudyHub checks](https://github.com/thiegohenry23-commits/studyhub/actions/workflows/ci.yml/badge.svg)](https://github.com/thiegohenry23-commits/studyhub/actions/workflows/ci.yml)
 
 </div>
 
-<br />
+## Visão geral
 
-## Prévia
+O StudyHub reúne prática, correção comentada e acompanhamento do progresso para quem se prepara para o ENEM. Comece por uma matéria, resolva questões e retome os conteúdos que precisam de revisão.
 
-<img src="./previa-animacoes-studyhub.jpg" alt="Página inicial do StudyHub com uma questão de matemática, correção comentada e acesso ao tutor de IA" width="100%" />
+![Tela inicial do StudyHub com uma questão de matemática comentada](./previa-animacoes-studyhub.jpg)
 
-<p align="center"><em>Uma interface clara para transformar cada questão em aprendizado.</em></p>
+## Recursos
 
-## O que você encontra aqui
+| Recurso | O que oferece |
+| --- | --- |
+| Questões do ENEM | Prática por matéria com questões reais e correção comentada. |
+| Simulados | Treinos por dia de prova, cronômetro e análise de resultados. |
+| Revisão espaçada | Retomada de questões erradas e conteúdos pendentes. |
+| Flashcards | Cartões por assunto para revisar com frequência. |
+| Tutor de IA | Explicações contextualizadas para dúvidas e questões. |
+| Progresso e favoritas | Histórico de estudo e questões salvas no navegador. |
 
-| Recurso | Como ajuda nos estudos |
-| :--- | :--- |
-| **Questões do ENEM** | Pratique por matéria com questões reais e correção comentada. |
-| **Simulados** | Monte provas, acompanhe o tempo e analise os acertos por área. |
-| **Revisão espaçada** | Retome questões erradas e conteúdos no momento de revisar. |
-| **Flashcards** | Gere cartões por assunto e revise os que estiverem pendentes. |
-| **Tutor de IA** | Peça explicações contextualizadas para questões e assuntos. |
-| **Favoritas e progresso** | Guarde questões e acompanhe sua rotina de estudo. |
+> Os dados de estudo ficam neste navegador. Use a exportação disponível no aplicativo para fazer backup. Tutor de IA e busca de vídeos dependem de chaves de API configuradas no servidor.
 
-> O progresso e os itens salvos ficam no navegador. Os recursos de IA e busca de vídeos precisam das chaves de API configuradas no servidor.
+## Executar localmente
 
-## Como executar
-
-Você precisa de Node.js e npm compatíveis com o Vite 7.
+**Requisitos:** Node.js 24 e npm. No Windows, instale ferramentas e configure downloads e cache no disco `D:` conforme as instruções do projeto.
 
 ```bash
-git clone https://github.com/Thg1337/studyhub.git
+git clone https://github.com/thiegohenry23-commits/studyhub.git
 cd studyhub
 npm install
 npm run dev
 ```
 
-Abra o endereço mostrado pelo Vite no terminal. Para gerar a versão de produção, execute `npm run build`.
+Abra a URL indicada pelo Vite no terminal. O comando `npm run dev` inicia o frontend; as rotas em `api/` precisam de um ambiente com suporte a funções de API.
 
-As questões do ENEM são carregadas da API pública `api.enem.dev`. O servidor em `api/` usa `GROQ_API_KEY` para o tutor e `YOUTUBE_API_KEY` para a busca de vídeos. O comando `npm run dev` inicia apenas o frontend; para usar essas rotas localmente, execute o projeto em um ambiente com suporte a funções de API e configure as variáveis de ambiente nele. Nunca coloque chaves no código do frontend.
+| Variável do servidor | Finalidade |
+| --- | --- |
+| `GROQ_API_KEY` | Respostas do tutor de IA. |
+| `YOUTUBE_API_KEY` | Busca de vídeos. |
 
-## Tecnologias
+As questões são carregadas da API pública `api.enem.dev`. Mantenha as chaves apenas no ambiente do servidor.
 
-React · Vite · Tailwind CSS · Framer Motion · React Router · KaTeX
+## Verificação
+
+```bash
+npm test
+npm run build
+```
+
+O projeto usa React, Vite, Tailwind CSS, Framer Motion, React Router e KaTeX. A integração contínua também executa os testes de interface em `e2e/`.
 
 ---
 
-<div align="center">
-
-**StudyHub** — uma questão por vez, até virar rotina.
-
-</div>
+<div align="center"><sub>StudyHub · Uma questão por vez, até virar rotina.</sub></div>

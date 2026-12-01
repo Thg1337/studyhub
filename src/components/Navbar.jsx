@@ -52,9 +52,7 @@ export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreload
       <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 sm:py-4">
         <div className="glass-strong relative flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5 sm:px-5 sm:py-3">
           <Link to="/" onClick={closeMenuOnNavigation} className="group flex items-center gap-2.5" aria-label="StudyHub — início">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-neon-cyan text-ink-950 transition-transform duration-200 group-hover:-rotate-6">
-              <Sparkles className="h-4 w-4" />
-            </span>
+            <img src="/studyhub-mark.svg" alt="" width="32" height="32" className="h-8 w-8 rounded-lg" />
             <span className="font-display text-[1.05rem] font-bold tracking-tight text-fg">StudyHub</span>
           </Link>
 
