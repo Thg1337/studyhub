@@ -12,6 +12,7 @@ import { loadTopicQuestions, studySubjects, topicsForSubject } from '../lib/stud
 import { clearQuizDraft, missedQuestions, quizDraftKind, readQuizDrafts, reviewQuestions, saveQuizDraft } from '../lib/studyDraft.js'
 import { useToast } from '../components/Toast.jsx'
 import StudyPageHeader from '../components/StudyPageHeader.jsx'
+import { subjectIdentity } from '../lib/subjectIdentity.js'
 import { QuestionImageDialog, QuestionImageNotice, QuestionOption, QuestionOptionZoom, QuestionSource, QuestionStem } from '../components/QuestionContent.jsx'
 import { buildQuestionContext } from '../lib/questionContext.js'
 import useModalFocus from '../lib/useModalFocus.js'
@@ -67,6 +68,7 @@ export default function Quiz({ onOpenChat }) {
   const [topic, setTopic] = React.useState((entryTopic || '').slice(0, 300))
   const routeSubject = studySubjects.find((name) => name.toLocaleLowerCase('pt-BR') === subject?.toLocaleLowerCase('pt-BR')) || 'Não classificada'
   const [discipline, setDiscipline] = React.useState(routeSubject)
+  const activeIdentity = subjectIdentity[discipline]
   React.useEffect(() => { setDiscipline(routeSubject) }, [routeSubject])
   const examTopics = topicsForSubject(discipline)
   const [count, setCount] = React.useState(5)
@@ -382,9 +384,12 @@ export default function Quiz({ onOpenChat }) {
 
   return (
     <main className="mx-auto max-w-3xl px-4 pb-24 pt-28 sm:px-6">
-      <StudyPageHeader description="Digite o assunto que você quer estudar e gere questões para praticar.">
-        Prática para o <span className="text-gradient">ENEM</span>
-      </StudyPageHeader>
+      <div className={activeIdentity ? `practice-subject-header subject-card--${activeIdentity.tone}` : ''}>
+        {activeIdentity && <span className="practice-subject-mark" aria-hidden="true">{activeIdentity.mark}</span>}
+        <StudyPageHeader description={activeIdentity ? `Questões oficiais, correção comentada e revisão de ${discipline}.` : 'Digite o assunto que você quer estudar e gere questões para praticar.'}>
+          {activeIdentity ? discipline : <>Prática para o <span className="text-gradient">ENEM</span></>}
+        </StudyPageHeader>
+      </div>
 
       <AnimatePresence mode="wait">
         {mode === 'config' && (
@@ -522,7 +527,7 @@ export default function Quiz({ onOpenChat }) {
             <div className="mb-6 flex flex-wrap gap-2" aria-label="Navegação das questões">
               {questions.map((item, index) => <button key={item.id} onClick={() => setCurrent(index)} aria-label={`Ir para questão ${index + 1}${revealed[item.id] ? ', respondida' : ''}`}
                 aria-current={index === current ? 'step' : undefined}
-                className={`h-8 w-8 rounded-lg text-xs font-semibold ${index === current ? 'bg-neon-cyan text-ink-950' : revealed[item.id] ? 'bg-emerald-500/20 text-emerald-500' : 'glass hover:bg-white/10'}`}>{index + 1}</button>)}
+                className={`h-11 w-11 rounded-lg text-sm font-semibold sm:h-9 sm:w-9 ${index === current ? 'bg-neon-cyan text-ink-950' : revealed[item.id] ? 'bg-emerald-500/20 text-emerald-500' : 'glass hover:bg-white/10'}`}>{index + 1}</button>)}
             </div>
             <p id="quiz-shortcuts" className="sr-only">Com o painel da questão em foco, use 1 a 5 para responder e as setas para navegar.</p>
             <h2 className="sr-only">Enunciado</h2>

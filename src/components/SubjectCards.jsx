@@ -1,6 +1,7 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { BookOpen, Calculator, Globe, FlaskConical, Zap, Leaf, ArrowUpRight } from 'lucide-react'
+import { subjectIdentity } from '../lib/subjectIdentity.js'
 
 const subjects = [
   { name: 'Matemática', icon: Calculator, desc: 'Álgebra, funções, geometria e estatística.' },
@@ -22,7 +23,7 @@ export default function SubjectCards() {
             Matérias
           </p>
           <h2 className="display-title mt-4 max-w-xl font-display text-3xl font-bold sm:text-4xl md:text-5xl">
-            Escolha por onde começar.
+            Abra uma matéria.
           </h2>
         </div>
         <p className="body-copy max-w-xs text-sm leading-relaxed text-muted">
@@ -32,9 +33,13 @@ export default function SubjectCards() {
 
       <div className="stagger mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {subjects.map((subject) => (
-          <article key={subject.name} className="subject-card group">
-            <subject.icon className="h-5 w-5 text-accent" aria-hidden="true" />
-            <h3 className="mt-4 font-display text-2xl font-bold tracking-tight">{subject.name}</h3>
+          <article key={subject.name} className={`subject-card subject-card--${subjectIdentity[subject.name].tone} group`}>
+            <div className="subject-card-cover" aria-hidden="true">
+              <span className="subject-card-mark">{subjectIdentity[subject.name].mark}</span>
+              <subject.icon className="subject-card-icon" />
+            </div>
+            <p className="subject-card-kicker">Caderno de estudo</p>
+            <h3 className="mt-2 font-display text-2xl font-bold tracking-tight">{subject.name}</h3>
             <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">{subject.desc}</p>
             <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
               <Link to={`/quiz/${encodeURIComponent(subject.name)}?estudo=treino`} className="btn btn-ghost" aria-label={`Praticar ${subject.name}`}>

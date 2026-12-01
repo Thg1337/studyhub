@@ -1,5 +1,5 @@
 import React from 'react'
-import { ArrowRight, Check, Sparkles } from 'lucide-react'
+import { ArrowRight, Check } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { readExamDraft } from '../lib/examStorage.js'
 import { readQuizDrafts, reviewQuestions } from '../lib/studyDraft.js'
@@ -75,26 +75,25 @@ export default function Hero() {
     : { to: '/quiz/Matemática?estudo=treino', label: 'Praticar questões do ENEM' }
   return (
     <section className="relative overflow-hidden pb-12 pt-28 sm:pb-16 lg:pt-36">
-      <div className="hero-glow" aria-hidden="true" />
-      <div className="hero-grid" aria-hidden="true" />
+      <div className="hero-paper-lines" aria-hidden="true" />
 
       <div className="relative mx-auto grid w-full max-w-7xl items-center gap-14 px-6 lg:grid-cols-[1.12fr_0.88fr] lg:gap-12">
         <div>
           <p className="eyebrow reveal" style={{ '--reveal-delay': '0ms' }}>
             <span className="eyebrow-dot" aria-hidden="true" />
-            Banco gratuito de questões
+            Seu espaço de estudo para o ENEM
           </p>
 
           <h1 className="display-title mt-5 font-display text-[clamp(2.05rem,4.7vw,3.9rem)] font-bold">
-            <span className="reveal block" style={{ '--reveal-delay': '70ms' }}>Estude mais rápido.</span>
+            <span className="reveal block" style={{ '--reveal-delay': '70ms' }}>Pratique. Entenda.</span>
             <span className="reveal block" style={{ '--reveal-delay': '140ms' }}>
-              Entenda <span className="text-accent">de verdade.</span>
+              <span className="text-accent">Volte melhor.</span>
             </span>
           </h1>
 
           <p className="reveal body-copy mt-6 max-w-xl text-base leading-relaxed text-muted sm:text-lg" style={{ '--reveal-delay': '210ms' }}>
-            Questões reais do ENEM, correção comentada e um tutor de IA que explica cada erro
-            no seu ritmo — com o progresso salvo no seu navegador.
+            Questões reais do ENEM, correções que mostram o caminho e revisão dos seus erros.
+            Seu progresso fica salvo neste navegador.
           </p>
 
           <div className="reveal mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center" style={{ '--reveal-delay': '280ms' }}>
@@ -102,10 +101,12 @@ export default function Hero() {
               {next.label} <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             {!exam && !practice && !review && !due && <a href="#materias" className="btn btn-ghost w-full sm:w-auto">Escolher matéria</a>}
-            <Link to="/quiz/Geral?estudo=gerar" className="btn btn-ghost w-full sm:w-auto">
-              <Sparkles className="h-4 w-4" aria-hidden="true" /> Gerar questões com IA
-            </Link>
           </div>
+
+          <p className="reveal mt-4 text-sm text-muted" style={{ '--reveal-delay': '310ms' }}>
+            Quer variar o treino?{' '}
+            <Link to="/quiz/Geral?estudo=gerar" className="home-ai-link">Gerar questões com IA <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
+          </p>
 
           <dl className="reveal mt-10 grid grid-cols-3 gap-4 border-t border-line pt-6 sm:flex sm:flex-wrap sm:gap-x-8 sm:gap-y-4" style={{ '--reveal-delay': '350ms' }}>
             {facts.map(([term, detail]) => (
