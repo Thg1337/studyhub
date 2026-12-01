@@ -10,7 +10,7 @@ Questões reais, simulados e revisão em um espaço de estudo gratuito e sem cad
 
 [Acessar o StudyHub](https://studyhub-sage-phi.vercel.app) · [Explorar recursos](#recursos) · [Executar localmente](#executar-localmente)
 
-[![StudyHub checks](https://github.com/thiegohenry23-commits/studyhub/actions/workflows/ci.yml/badge.svg)](https://github.com/thiegohenry23-commits/studyhub/actions/workflows/ci.yml)
+[![StudyHub checks](https://github.com/Thg1337/studyhub/actions/workflows/ci.yml/badge.svg)](https://github.com/Thg1337/studyhub/actions/workflows/ci.yml)
 
 </div>
 
@@ -38,7 +38,7 @@ O StudyHub reúne prática, correção comentada e acompanhamento do progresso p
 **Requisitos:** Node.js 24 e npm. No Windows, instale ferramentas e configure downloads e cache no disco `D:` conforme as instruções do projeto.
 
 ```bash
-git clone https://github.com/thiegohenry23-commits/studyhub.git
+git clone https://github.com/Thg1337/studyhub.git
 cd studyhub
 npm install
 npm run dev
