@@ -5,6 +5,8 @@ export const subjectIdentity = {
   Biologia: { mark: '✳', tone: 'green' },
   História: { mark: '1850', tone: 'rose' },
   Geografia: { mark: '◒', tone: 'blue' },
+  Filosofia: { mark: 'φ', tone: 'plum' },
+  Sociologia: { mark: '◎', tone: 'teal' },
   Português: { mark: 'Aa', tone: 'ochre' }
 }
 

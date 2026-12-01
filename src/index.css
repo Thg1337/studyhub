@@ -549,6 +549,8 @@ html:not(.dark) .hero-glow {
 .subject-card--clay { --subject-color: #49332f; }
 .subject-card--green { --subject-color: #34402b; }
 .subject-card--rose { --subject-color: #43333e; }
+.subject-card--plum { --subject-color: #3d344b; }
+.subject-card--teal { --subject-color: #2c4040; }
 html:not(.dark) .subject-card-cover { color: #25271f; }
 html:not(.dark) .subject-card-cover::after { background-image: repeating-linear-gradient(0deg, transparent 0 22px, rgba(47,40,32,.12) 23px 24px); }
 html:not(.dark) .subject-card--ochre { --subject-color: #d8c8a4; }
@@ -556,6 +558,8 @@ html:not(.dark) .subject-card--blue { --subject-color: #b5c9c9; }
 html:not(.dark) .subject-card--clay { --subject-color: #d7b5a9; }
 html:not(.dark) .subject-card--green { --subject-color: #c4d0b2; }
 html:not(.dark) .subject-card--rose { --subject-color: #d1bcc9; }
+html:not(.dark) .subject-card--plum { --subject-color: #c9bfd5; }
+html:not(.dark) .subject-card--teal { --subject-color: #b7d1cc; }
 .home-ai-link { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; color: var(--fg); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: .2rem; }
 .home-ai-link:hover, .home-ai-link:focus-visible { color: var(--accent-text); text-decoration-color: currentColor; }
 .practice-subject-header {

@@ -1,7 +1,8 @@
 export const SITE_URL = 'https://studyhub-sage-phi.vercel.app'
 export const SHARE_IMAGE = `${SITE_URL}/previa-animacoes-studyhub.jpg`
 
-const quizSubjects = ['Matemática', 'Física', 'Química', 'Biologia', 'História', 'Geografia', 'Português', 'Geral']
+const quizSubjects = ['Matemática', 'Física', 'Química', 'Biologia', 'História', 'Geografia', 'Filosofia', 'Sociologia', 'Português', 'Geral']
+const generatedPracticeSubjects = new Set(['Filosofia', 'Sociologia'])
 
 const staticPages = {
   '/': {
@@ -44,7 +45,9 @@ const practicePages = Object.fromEntries(quizSubjects.map((subject) => {
     title: subject === 'Geral' ? 'Prática de questões | StudyHub' : `Prática de ${subject} para o ENEM | StudyHub`,
     description: subject === 'Geral'
       ? 'Escolha o assunto, pratique questões oficiais ou gere questões extras com IA.'
-      : `Pratique ${subject} com questões oficiais do ENEM, resoluções e revisão dos seus erros.`,
+      : generatedPracticeSubjects.has(subject)
+        ? `Gere questões de ${subject} para o ENEM e revise seus erros no StudyHub.`
+        : `Pratique ${subject} com questões oficiais do ENEM, resoluções e revisão dos seus erros.`,
     file: `quiz/${slug}.html`,
     noindex: subject === 'Geral'
   }]

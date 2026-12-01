@@ -245,7 +245,7 @@ export default function Quiz({ onOpenChat }) {
         setLoadingMsg('Identificando a matéria do assunto…')
         try {
           const classification = await askAI([
-            { role: 'system', content: 'Classifique o assunto informado em uma única matéria do ENEM: Matemática, Física, Química, Biologia, História, Geografia ou Português. Responda somente JSON no formato {"subject":"História"}.' },
+            { role: 'system', content: 'Classifique o assunto informado em uma única matéria do ENEM: Matemática, Física, Química, Biologia, História, Geografia, Filosofia, Sociologia ou Português. Responda somente JSON no formato {"subject":"História"}.' },
             { role: 'user', content: t }
           ], { temperature: 0, max_tokens: 60, format: 'json', signal: request.signal })
           identifiedSubject = normalizeStudySubject(JSON.parse(classification).subject)
@@ -401,7 +401,7 @@ export default function Quiz({ onOpenChat }) {
     <main className="mx-auto max-w-3xl px-4 pb-24 pt-28 sm:px-6">
       <div className={activeIdentity ? `practice-subject-header subject-card--${activeIdentity.tone}` : ''}>
         {activeIdentity && <span className="practice-subject-mark" aria-hidden="true">{activeIdentity.mark}</span>}
-        <StudyPageHeader description={activeIdentity ? `Questões oficiais, correção comentada e revisão de ${discipline}.` : 'Digite o assunto que você quer estudar e gere questões para praticar.'}>
+        <StudyPageHeader description={activeIdentity ? examTopics.length ? `Questões oficiais, correção comentada e revisão de ${discipline}.` : `Gere questões para praticar ${discipline} e revisar seus erros.` : 'Digite o assunto que você quer estudar e gere questões para praticar.'}>
           {activeIdentity ? discipline : <>Prática para o <span className="text-gradient">ENEM</span></>}
         </StudyPageHeader>
       </div>
@@ -454,11 +454,12 @@ export default function Quiz({ onOpenChat }) {
                 Revisar {due.length} {due.length === 1 ? 'questão pendente' : 'questões pendentes'}
               </button>}
               <div className="study-card">
-                <h2 data-study="treino" tabIndex={-1} className="scroll-mt-28 font-display text-xl font-bold">Questões oficiais do ENEM</h2>
+                <h2 data-study="treino" tabIndex={-1} className="scroll-mt-28 font-display text-xl font-bold">{examTopics.length || discipline === 'Não classificada' ? 'Questões oficiais do ENEM' : 'Outras matérias'}</h2>
                 <label htmlFor="quiz-discipline" className="mb-2 mt-4 block text-sm font-medium">Matéria da prática</label>
                 <select id="quiz-discipline" value={studySubjects.includes(discipline) ? discipline : 'Não classificada'} onChange={(e) => setDiscipline(e.target.value)} className="glass w-full rounded-xl bg-transparent px-4 py-3 sm:w-auto">
                   {['Não classificada', ...studySubjects].map((name) => <option key={name} value={name}>{name === 'Não classificada' ? 'Escolha uma matéria' : name}</option>)}
                 </select>
+                {!examTopics.length && studySubjects.includes(discipline) && <p className="mt-4 text-sm text-muted">Ainda não há uma seleção de questões oficiais de {discipline} nesta área. Use o gerador acima para praticar essa matéria.</p>}
                 {examTopics.length > 0 && <p className="mt-4 text-sm font-medium">Assunto do treino</p>}
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   {examTopics.map((item) => <button key={item.name} onClick={() => confirmReplacement('practice', () => startTopic(item))}

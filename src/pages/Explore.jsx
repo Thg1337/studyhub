@@ -1,5 +1,5 @@
 import React from 'react'
-import { studySubjects } from '../lib/studySession.js'
+import { studySubjects, topicsForSubject } from '../lib/studySession.js'
 import { motion, AnimatePresence } from 'framer-motion'
 import StudyPageHeader from '../components/StudyPageHeader.jsx'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -223,7 +223,9 @@ export default function Explore() {
 
   const practiceTopic = topic.trim()
   const subject = studySubjects.find((name) => name.toLocaleLowerCase('pt-BR') === activeTopic.toLocaleLowerCase('pt-BR'))
-  const practicePath = subject ? `/quiz/${encodeURIComponent(subject)}?estudo=treino` : `/quiz/Geral?estudo=gerar&topic=${encodeURIComponent(activeTopic)}`
+  const practicePath = subject && topicsForSubject(subject).length
+    ? `/quiz/${encodeURIComponent(subject)}?estudo=treino`
+    : `/quiz/${encodeURIComponent(subject || 'Geral')}?estudo=gerar&topic=${encodeURIComponent(activeTopic)}`
   const playingVideo = videos.find((video) => video.id === playingId)
   const explanationStatus = !activeTopic ? '' : error || (loadingAI
     ? `Buscando explicação sobre ${activeTopic}.` : aiText ? `Explicação sobre ${activeTopic} disponível.` : '')

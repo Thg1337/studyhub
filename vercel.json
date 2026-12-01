@@ -25,6 +25,8 @@
     { "src": "^/quiz/portugu(?:ê|%c3%aa|%c3%8a)s/?$", "caseSensitive": false, "dest": "/quiz/portugues.html" },
     { "src": "^/quiz/biologia/?$", "caseSensitive": false, "dest": "/quiz/biologia.html" },
     { "src": "^/quiz/geografia/?$", "caseSensitive": false, "dest": "/quiz/geografia.html" },
+    { "src": "^/quiz/filosofia/?$", "caseSensitive": false, "dest": "/quiz/filosofia.html" },
+    { "src": "^/quiz/sociologia/?$", "caseSensitive": false, "dest": "/quiz/sociologia.html" },
     { "src": "^/quiz/geral/?$", "caseSensitive": false, "dest": "/quiz/geral.html" },
     { "src": "/.*", "status": 404, "dest": "/404.html" }
   ]

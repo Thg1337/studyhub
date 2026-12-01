@@ -20,6 +20,8 @@ const topicsBySubject = {
     { name: 'Ditadura militar no Brasil', offset: 45, indices: [70, 80] },
     { name: 'História geral e formação dos Estados', offset: 45, indices: [59, 73, 74, 86] }
   ],
+  Filosofia: [],
+  Sociologia: [],
   Português: [
     { name: 'Interpretação de texto', offset: 0, indices: [9, 10, 11, 24, 45] },
     { name: 'Variação linguística e linguagem', offset: 0, indices: [8, 16, 20, 21, 22, 25] },
