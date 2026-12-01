@@ -1,7 +1,8 @@
 import { askAI } from './ai.js'
 import { batchQuestionsForReview, distinctQuestions, questionForReview, validateQuestion } from './quizValidation.js'
+import { normalizeStudySubject } from './subjectIdentity.js'
 
-const GENERATOR_PROMPT = 'Crie questões de múltipla escolha no estilo ENEM sobre o assunto fornecido. Retorne somente um array JSON no formato [{"q":"enunciado","opts":["A","B","C","D","E"],"correct":0}]. Inclua todos os dados necessários, cinco alternativas de conteúdo distinto e uma única resposta correta (índice de 0 a 4). Cada alternativa precisa fazer sentido em qualquer posição; não use "todas as anteriores", "nenhuma das anteriores" ou referências a letras de outras alternativas. Varie habilidades, cenários e exemplos. Se o tema for um par de palavras, faça no máximo uma pergunta que peça diretamente a distinção e varie as outras com frases para completar, análise de usos e correção de exemplos. Evite repetir questões já aceitas. Use fórmulas entre $...$ e não use tabelas.'
+const GENERATOR_PROMPT = 'Crie questões de múltipla escolha no estilo ENEM sobre o assunto fornecido. Identifique a matéria principal do assunto entre Matemática, Física, Química, Biologia, História, Geografia e Português. Repita essa matéria no campo subject de cada questão. Retorne somente um array JSON no formato [{"q":"enunciado","opts":["A","B","C","D","E"],"correct":0,"subject":"História"}]. Inclua todos os dados necessários, cinco alternativas de conteúdo distinto e uma única resposta correta (índice de 0 a 4). Cada alternativa precisa fazer sentido em qualquer posição; não use "todas as anteriores", "nenhuma das anteriores" ou referências a letras de outras alternativas. Varie habilidades, cenários e exemplos. Se o tema for um par de palavras, faça no máximo uma pergunta que peça diretamente a distinção e varie as outras com frases para completar, análise de usos e correção de exemplos. Evite repetir questões já aceitas. Use fórmulas entre $...$ e não use tabelas.'
 const REVIEWER_PROMPT = 'Resolva cada questão com base apenas no enunciado e nas alternativas. Recuse questões com erro factual, dados ausentes, alternativas equivalentes ou mais de uma resposta defensável. Em questões de língua, confira se a regra e seu alcance estão corretos, inclusive quando a palavra tem mais de uma função. Retorne somente um array JSON com itens {"index":0,"correct":0,"explain":"justificativa curta"} para as questões confiáveis. index é a posição da questão no lote, correct é a posição da alternativa, ambos a partir de zero. Na justificativa, use o conteúdo da alternativa sem citar letras ou posições. Omita as questões que não puder confirmar.'
 
 function readArray(text) {
@@ -25,11 +26,12 @@ function parseCandidates(text) {
     const q = item?.q ?? item?.question
     const opts = item?.opts ?? item?.options
     const correct = item?.correct ?? item?.answer
-    return { q, opts, correct }
-  }).filter((item) => validateQuestion(item) && !item.opts.some(referencesOtherOptions)).map(({ q, opts, correct }) => ({
+    return { q, opts, correct, subject: normalizeStudySubject(item?.subject) }
+  }).filter((item) => validateQuestion(item) && !item.opts.some(referencesOtherOptions)).map(({ q, opts, correct, subject }) => ({
     q: q.trim(),
     opts: opts.map((option) => option.trim()),
-    correct
+    correct,
+    subject
   }))
 }
 

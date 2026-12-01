@@ -12,7 +12,7 @@ import { loadTopicQuestions, studySubjects, topicsForSubject } from '../lib/stud
 import { clearQuizDraft, missedQuestions, quizDraftKind, readQuizDrafts, reviewQuestions, saveQuizDraft } from '../lib/studyDraft.js'
 import { useToast } from '../components/Toast.jsx'
 import StudyPageHeader from '../components/StudyPageHeader.jsx'
-import { subjectIdentity } from '../lib/subjectIdentity.js'
+import { dominantStudySubject, normalizeStudySubject, subjectIdentity } from '../lib/subjectIdentity.js'
 import { QuestionImageDialog, QuestionImageNotice, QuestionOption, QuestionOptionZoom, QuestionSource, QuestionStem } from '../components/QuestionContent.jsx'
 import { buildQuestionContext } from '../lib/questionContext.js'
 import useModalFocus from '../lib/useModalFocus.js'
@@ -240,7 +240,22 @@ export default function Quiz({ onOpenChat }) {
       } else {
         toast('Questões geradas com sucesso!', 'success')
       }
-      beginSession(verified)
+      let identifiedSubject = dominantStudySubject(verified)
+      if (!identifiedSubject) {
+        setLoadingMsg('Identificando a matéria do assunto…')
+        try {
+          const classification = await askAI([
+            { role: 'system', content: 'Classifique o assunto informado em uma única matéria do ENEM: Matemática, Física, Química, Biologia, História, Geografia ou Português. Responda somente JSON no formato {"subject":"História"}.' },
+            { role: 'user', content: t }
+          ], { temperature: 0, max_tokens: 60, format: 'json', signal: request.signal })
+          identifiedSubject = normalizeStudySubject(JSON.parse(classification).subject)
+        } catch {
+          // A classificação é auxiliar; as questões verificadas continuam disponíveis.
+        }
+      }
+      if (loadRequest.current !== request) return
+      setDiscipline(identifiedSubject || 'Não classificada')
+      beginSession(verified.map((item) => ({ ...item, subject: identifiedSubject || undefined })))
     } catch (e) {
       if (loadRequest.current !== request) return
       setError(e.message || 'Erro ao gerar questões.')
