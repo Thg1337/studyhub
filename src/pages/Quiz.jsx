@@ -612,7 +612,7 @@ export default function Quiz({ onOpenChat }) {
                   ref={correctionDetails} tabIndex={-1} aria-labelledby="quiz-correction-title"
                   initial={false}
                   animate={{ opacity: 1, y: 0 }}
-                  className={`rounded-2xl p-5 border mb-6 scroll-mt-28 ${
+                  className={`answer-feedback rounded-2xl p-5 border mb-6 scroll-mt-28 ${
                     answers[q.id] === q.correct
                       ? 'bg-emerald-500/15 border-emerald-400/40'
                       : 'bg-rose-500/15 border-rose-400/40'

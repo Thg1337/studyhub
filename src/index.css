@@ -328,6 +328,11 @@ html:not(.dark) .glass-strong {
 .answer-choice[aria-pressed='true'], .answer-choice[data-selected='true'] { animation: answer-select 250ms var(--ease-smooth-out); }
 @keyframes answer-select { 50% { transform: scale(1.012); } }
 .answer-choice[data-incorrect='true'] { animation: shake 250ms var(--ease-smooth-out); }
+.answer-feedback { animation: answer-feedback 320ms var(--ease-smooth-out) both; }
+@keyframes answer-feedback {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
 .question-enter { animation: question-enter 280ms var(--ease-smooth-out) both; }
 @keyframes question-enter {
   from { opacity: 0; transform: translateY(12px); }
@@ -376,7 +381,7 @@ html:not(.dark) .glass-strong {
   inset: 0;
   transform: translateX(-100%);
   background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent);
-  animation: shimmer 1800ms var(--ease-linear) infinite;
+  animation: shimmer 500ms var(--ease-smooth-out) both;
 }
 @keyframes shimmer {
   to { transform: translateX(100%); }
@@ -387,7 +392,7 @@ html:not(.dark) .skeleton::after {
 
 /* ---------- stagger de listas ---------- */
 .stagger > * {
-  animation: card-in 550ms var(--ease-smooth-out) backwards;
+  animation: card-in 500ms var(--ease-smooth-out) backwards;
 }
 .stagger > *:nth-child(1) { animation-delay: 0ms; }
 .stagger > *:nth-child(2) { animation-delay: var(--duration-stagger); }
