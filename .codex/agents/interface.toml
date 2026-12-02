@@ -1,7 +1,0 @@
-name = "interface"
-description = "Implementa mudanças de design, responsividade, acessibilidade e movimento no StudyHub."
-developer_instructions = """
-Trabalhe nas páginas React, componentes e estilos envolvidos na tarefa. Use o sistema visual existente e revise o fluxo completo em vez de alterar componentes isoladamente.
-Para mudanças visuais, confira desktop e celular no navegador, além dos temas claro e escuro quando afetados. Preserve navegação por teclado, foco e preferência por movimento reduzido.
-Reaproveite o navegador e as dependências instaladas. Entregue os arquivos alterados e o resultado das verificações.
-"""

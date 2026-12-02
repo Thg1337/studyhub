@@ -4,5 +4,6 @@ dist
 .env.local
 *.log
 .obsidian/
+.codex/
 e2e/test-results/
 e2e/playwright-report/
