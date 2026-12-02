@@ -97,7 +97,7 @@ html:not(.dark) .study-chart-bar { color: #fff; }
 
 body {
   font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  background: var(--bg);
+  background: radial-gradient(ellipse 70% 28rem at 50% 0, var(--accent-soft), transparent 75%), var(--bg);
   color: var(--fg);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
