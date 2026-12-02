@@ -12,6 +12,7 @@ import { loadTopicQuestions, studySubjects, topicsForSubject } from '../lib/stud
 import { clearQuizDraft, missedQuestions, quizDraftKind, readQuizDrafts, reviewQuestions, saveQuizDraft } from '../lib/studyDraft.js'
 import { useToast } from '../components/Toast.jsx'
 import StudyPageHeader from '../components/StudyPageHeader.jsx'
+import Skeleton from '../components/Skeleton.jsx'
 import { dominantStudySubject, normalizeStudySubject, subjectIdentity } from '../lib/subjectIdentity.js'
 import { QuestionImageDialog, QuestionImageNotice, QuestionOption, QuestionOptionZoom, QuestionSource, QuestionStem } from '../components/QuestionContent.jsx'
 import { buildQuestionContext } from '../lib/questionContext.js'
@@ -52,9 +53,9 @@ function QuizConfirmation({ prompt, onDismiss }) {
 }
 
 const MODE_MOTION = {
-  initial: { y: 6 },
-  animate: { y: 0 },
-  exit: { y: 0, transition: { duration: 0 } },
+  initial: { y: 12, opacity: 0 },
+  animate: { y: 0, opacity: 1 },
+  exit: { y: -6, opacity: 0, transition: { duration: 0.15 } },
   transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
 }
 export default function Quiz({ onOpenChat }) {
@@ -504,8 +505,12 @@ export default function Quiz({ onOpenChat }) {
 
         {mode === 'loading' && (
           <motion.div key="loading" {...MODE_MOTION} className="glass rounded-3xl p-8 text-center sm:p-12">
-            <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4 text-neon-cyan" />
             <p role="status" className="text-gray-600 dark:text-white/70">{loadingMsg}</p>
+            <div aria-hidden="true" className="mt-6 space-y-4 text-left">
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-14 w-full" count={3} />
+            </div>
             <button type="button" onClick={() => {
               loadRequest.current?.abort()
               loadRequest.current = null
@@ -538,7 +543,7 @@ export default function Quiz({ onOpenChat }) {
               </div>
             </div>
             <div className="mb-5 h-2 overflow-hidden rounded-full bg-surface" role="progressbar" aria-label="Questões respondidas" aria-valuenow={Object.keys(revealed).length} aria-valuemin={0} aria-valuemax={questions.length}>
-              <div className="bar-smooth h-full bg-neon-cyan" style={{ width: `${Object.keys(revealed).length / questions.length * 100}%` }} />
+              <div className="bar-smooth h-full bg-neon-cyan" style={{ transform: `scaleX(${Object.keys(revealed).length / questions.length})` }} />
             </div>
             <div className="mb-6 flex flex-wrap gap-2" aria-label="Navegação das questões">
               {questions.map((item, index) => <button key={item.id} onClick={() => setCurrent(index)} aria-label={`Ir para questão ${index + 1}${revealed[item.id] ? ', respondida' : ''}`}
@@ -569,7 +574,9 @@ export default function Quiz({ onOpenChat }) {
                   <button
                     onClick={() => handleAnswer(q, i)}
                     disabled={!!show}
-                    className={`w-full rounded-2xl border px-3 py-3 text-left transition-colors disabled:cursor-default sm:px-5 sm:py-4 ${cls}`}
+                    data-selected={selected || undefined}
+                    data-incorrect={show && selected && !isCorrect || undefined}
+                    className={`answer-choice w-full rounded-2xl border px-3 py-3 text-left disabled:cursor-default sm:px-5 sm:py-4 ${cls}`}
                   >
                     <span className="flex min-w-0 items-start gap-3">
                       <span className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-sm font-bold shrink-0">
