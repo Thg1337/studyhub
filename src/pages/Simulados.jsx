@@ -570,7 +570,7 @@ export default function Simulados({ onOpenChat }) {
   return (
     <main className="mx-auto max-w-6xl px-4 pb-24 pt-28 sm:px-6">
       <StudyPageHeader description="Treine com questões oficiais e acompanhe seus acertos por área.">
-        Simulados do <span className="text-gradient">ENEM</span>
+        Simulados do ENEM
       </StudyPageHeader>
       {storageMessage && <p role="status" className="study-card mb-4 text-sm text-muted">{storageMessage}</p>}
 
@@ -590,14 +590,14 @@ export default function Simulados({ onOpenChat }) {
               </div>
             </section> : <section aria-labelledby="simulado-formatos">
               <h2 id="simulado-formatos" tabIndex={-1} ref={focusPanel} className="mb-3 scroll-mt-28 font-display text-xl font-bold">Escolha o formato</h2>
-              <div className="grid gap-3 md:grid-cols-3">
+              <div className="grid gap-3 md:grid-cols-2">
                 {[
                   ['first', 'Linguagens e Ciências Humanas'],
                   ['second', 'Matemática e Ciências da Natureza'],
                   ['custom', 'Escolha áreas e quantidade']
                 ].map(([key, details]) => (
                   <button key={key} type="button" onClick={() => { setFormat(key); setMode('config') }}
-                    className="study-card study-card-action hover-card flex w-full items-center justify-between gap-3 text-left">
+                    className={`study-card hover-card flex w-full items-center justify-between gap-3 text-left ${key === 'custom' ? 'md:col-span-2' : 'study-card-action'}`}>
                     <span className="min-w-0">
                       <span className="block font-display text-lg font-bold">{examFormats[key].label}</span>
                       <span className="mt-1 block text-sm text-muted">{details}</span>

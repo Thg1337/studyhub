@@ -236,11 +236,11 @@ export default function Explore() {
   return (
     <main className="mx-auto max-w-6xl px-4 pb-24 pt-28 sm:px-6">
       <StudyPageHeader description="Encontre explicações, videoaulas e exercícios de revisão por assunto.">
-        Explore um <span className="text-gradient">assunto</span>
+        Entenda um <span className="text-gradient">assunto</span>
       </StudyPageHeader>
 
       <form onSubmit={handleSearch} className="study-card mb-4 space-y-3">
-        <label htmlFor="explore-topic" className="block text-sm font-medium">Assunto para explorar</label>
+        <label htmlFor="explore-topic" className="block text-sm font-medium">O que você quer estudar?</label>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <input
           id="explore-topic"
@@ -259,7 +259,7 @@ export default function Explore() {
           Buscar
         </button>
         </div>
-        <p className="text-xs text-muted">Ao buscar, o assunto é enviado à Groq e ao YouTube. O player abre ao escolher um vídeo.</p>
+        <details className="text-xs text-muted"><summary className="w-fit cursor-pointer">Como funciona a busca</summary><p className="mt-2">O assunto é enviado à Groq para gerar a explicação e ao YouTube para buscar vídeos. O vídeo só é reproduzido quando você o seleciona.</p></details>
       </form>
       <p role="status" aria-label="Status da explicação" className="sr-only">{explanationStatus}</p>
       <p role="status" aria-label="Status das videoaulas" className="sr-only">{videoStatus}</p>
@@ -295,7 +295,7 @@ export default function Explore() {
                 <section className="study-card flex flex-col" aria-labelledby="explore-explanation">
                   <div className="flex items-center gap-2 mb-4">
                     <BookOpen className="w-5 h-5 text-neon-cyan" aria-hidden="true" />
-                    <h3 id="explore-explanation" ref={explanationHeading} tabIndex={-1} className="scroll-mt-28 font-display text-xl font-bold">Explicação da IA</h3>
+                    <h3 id="explore-explanation" ref={explanationHeading} tabIndex={-1} className="scroll-mt-28 font-display text-xl font-bold">Entenda o assunto</h3>
                   </div>
                   {loadingAI ? (
                     <div className="space-y-3" aria-hidden="true">
@@ -317,6 +317,7 @@ export default function Explore() {
                       <RichResponse key={activeTopic} text={aiText} />
                     </div>
                   )}
+                  {!loadingAI && !error && aiText && <Link to={practicePath} className="btn btn-primary mt-5 w-full sm:w-fit">Praticar este assunto</Link>}
                 </section>
 
                 <section className="study-card" aria-labelledby="explore-material">
@@ -331,11 +332,10 @@ export default function Explore() {
                       className={`btn btn-ghost !px-3 text-sm ${summaryKind === key ? 'btn-tutor' : ''}`}><Icon className="h-4 w-4" aria-hidden="true" />{label}</button>)}
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" onClick={fetchSummary} aria-disabled={loadingSummary} className="btn btn-primary aria-disabled:opacity-50">
+                    <button type="button" onClick={fetchSummary} aria-disabled={loadingSummary} className="btn btn-ghost aria-disabled:opacity-50">
                       {loadingSummary ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <BookOpen className="h-4 w-4" aria-hidden="true" />}
                       Gerar {({ resumo: 'resumo', mapa: 'mapa mental', formulas: 'fórmulas', revisao: 'revisão' })[summaryKind]}
                     </button>
-                    <Link to={practicePath} className="btn btn-ghost"><Sparkles className="h-4 w-4" aria-hidden="true" />Praticar assunto</Link>
                   </div>
                   {loadingSummary && <p className="mt-2 text-sm text-muted">Preparando material…</p>}
                   {summaryError && <p className="mt-2 text-sm text-rose-700 dark:text-rose-300">{summaryError}</p>}

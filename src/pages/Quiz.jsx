@@ -411,37 +411,7 @@ export default function Quiz({ onOpenChat }) {
         {mode === 'config' && (
           <motion.div key="config" ref={setConfigPanel} {...MODE_MOTION} className="space-y-5">
             {error && <p role="alert" className="rounded-xl border border-rose-400/40 p-3 text-sm text-rose-700 dark:text-rose-300">{error}</p>}
-            <section className="study-card" aria-labelledby="quiz-generator-title">
-              <h2 id="quiz-generator-title" className="font-display text-xl font-bold">Pratique o assunto que quiser</h2>
-              <form onSubmit={generate} className="mt-3 space-y-4">
-                <div>
-                  <label htmlFor="quiz-topic" className="block text-sm text-gray-600 dark:text-white/60 mb-2">Assunto</label>
-                  <input
-                    id="quiz-topic"
-                    data-study="gerar"
-                    value={topic}
-                    maxLength={300}
-                    onChange={(e) => setTopic(e.target.value)}
-                    placeholder="Ex. Fotossíntese"
-                    className="glass w-full scroll-mt-28 rounded-xl bg-transparent px-4 py-3"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="quiz-count" className="block text-sm text-gray-600 dark:text-white/60 mb-2">Quantidade de questões</label>
-                  <select id="quiz-count" value={count} onChange={(e) => setCount(Number(e.target.value))}
-                    className="glass rounded-xl bg-transparent px-4 py-3">
-                    {Array.from({ length: 15 }, (_, index) => index + 1).map((size) => (
-                      <option key={size} value={size}>{size}</option>
-                    ))}
-                  </select>
-                </div>
-                <button type="submit" className="btn btn-primary w-full sm:w-auto">
-                  <Sparkles className="h-4 w-4" /> Gerar questões
-                </button>
-                <p className="text-sm text-muted">As questões são geradas por IA e podem conter erros.</p>
-              </form>
-            </section>
-            <section aria-label="Outras opções de estudo" className="space-y-5">
+            <section aria-label="Escolha seu próximo estudo" className="space-y-5">
               {Object.entries(drafts).map(([kind, draft]) => draft && (
                 <div key={kind} className="study-card study-card-action">
                   <h2 className="font-display text-lg font-bold">{kind === 'review' ? 'Revisão em andamento' : 'Treino em andamento'}</h2>
@@ -451,7 +421,7 @@ export default function Quiz({ onOpenChat }) {
                   </button>
                 </div>
               ))}
-              {due.length > 0 && <button data-study="revisao" onClick={() => startStudy(due, true)} className="btn btn-ghost">
+              {due.length > 0 && <button data-study="revisao" onClick={() => startStudy(due, true)} className="btn btn-primary">
                 Revisar {due.length} {due.length === 1 ? 'questão pendente' : 'questões pendentes'}
               </button>}
               <div className="study-card">
@@ -460,7 +430,7 @@ export default function Quiz({ onOpenChat }) {
                 <select id="quiz-discipline" value={studySubjects.includes(discipline) ? discipline : 'Não classificada'} onChange={(e) => setDiscipline(e.target.value)} className="glass w-full rounded-xl bg-transparent px-4 py-3 sm:w-auto">
                   {['Não classificada', ...studySubjects].map((name) => <option key={name} value={name}>{name === 'Não classificada' ? 'Escolha uma matéria' : name}</option>)}
                 </select>
-                {!examTopics.length && studySubjects.includes(discipline) && <p className="mt-4 text-sm text-muted">Ainda não há uma seleção de questões oficiais de {discipline} nesta área. Use o gerador acima para praticar essa matéria.</p>}
+                {!examTopics.length && studySubjects.includes(discipline) && <p className="mt-4 text-sm text-muted">Ainda não há uma seleção de questões oficiais de {discipline} nesta área. Crie um treino no campo abaixo.</p>}
                 {examTopics.length > 0 && <p className="mt-4 text-sm font-medium">Assunto do treino</p>}
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   {examTopics.map((item) => <button key={item.name} onClick={() => confirmReplacement('practice', () => startTopic(item))}
@@ -496,6 +466,24 @@ export default function Quiz({ onOpenChat }) {
                 </div>
               </details>
             </section>
+            <details className="study-card" open={study === 'gerar' || undefined}>
+              <summary data-study="gerar" className="cursor-pointer font-display text-lg font-semibold">Criar treino por assunto</summary>
+              <form onSubmit={generate} className="mt-4 space-y-4">
+                <div>
+                  <label htmlFor="quiz-topic" className="mb-2 block text-sm font-medium text-muted">Assunto</label>
+                  <input id="quiz-topic" value={topic} maxLength={300} onChange={(e) => setTopic(e.target.value)}
+                    placeholder="Ex. Fotossíntese" className="glass w-full scroll-mt-28 rounded-xl bg-transparent px-4 py-3" />
+                </div>
+                <div>
+                  <label htmlFor="quiz-count" className="mb-2 block text-sm font-medium text-muted">Quantidade de questões</label>
+                  <select id="quiz-count" value={count} onChange={(e) => setCount(Number(e.target.value))} className="glass rounded-xl bg-transparent px-4 py-3">
+                    {Array.from({ length: 15 }, (_, index) => index + 1).map((size) => <option key={size} value={size}>{size}</option>)}
+                  </select>
+                </div>
+                <button type="submit" className="btn btn-primary w-full sm:w-auto">Gerar questões</button>
+                <p className="text-sm text-muted">Essas questões são geradas por IA e podem conter erros.</p>
+              </form>
+            </details>
             <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm text-muted">
               <span>Meta de hoje · {todayCount(progress)} de {progress.goal} questões</span>
               <Link to="/progresso" className="rounded text-accent underline underline-offset-2">Ver progresso</Link>

@@ -176,12 +176,12 @@ export default function Flashcards() {
   }
 
   return <main className="mx-auto max-w-6xl space-y-5 px-4 pb-24 pt-28 sm:px-6">
-    <StudyPageHeader description="Crie cartões por assunto e revise no ritmo da repetição espaçada. O baralho fica salvo neste navegador.">Flashcards</StudyPageHeader>
+    <StudyPageHeader description="Revise os cartões pendentes ou crie novos cartões para estudar depois.">Flashcards</StudyPageHeader>
     <section className="study-card" aria-label="Criar flashcards">
       <form onSubmit={generate} className="flex flex-col gap-3 sm:flex-row">
         <input aria-label="Assunto dos flashcards" maxLength={MAX_CARD_TOPIC} required value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="Ex. Fotossíntese" className={`${fieldClass} min-w-0 flex-1`} />
-        <button disabled={loading || !generationCount} className="btn btn-primary disabled:opacity-50">{loading ? 'Gerando…' : generationCount === 1 ? 'Gerar 1 cartão com IA' : `Gerar ${generationCount || 5} cartões com IA`}</button>
-        <button ref={createButtonRef} onClick={() => setEditor({ id: '', topic: topic.trim(), front: '', back: '' })} type="button" className="btn btn-ghost" disabled={!availableSlots}>Criar manualmente</button>
+        <button disabled={loading || !generationCount} className="btn btn-ghost disabled:opacity-50">{loading ? 'Gerando…' : generationCount === 1 ? 'Gerar 1 cartão' : `Gerar ${generationCount || 5} cartões`}</button>
+        <button ref={createButtonRef} onClick={() => setEditor({ id: '', topic: topic.trim(), front: '', back: '' })} type="button" className="btn btn-ghost" disabled={!availableSlots}>Criar cartão</button>
       </form>
       {!availableSlots && <p className="mt-3 text-sm text-muted">Você atingiu o limite de {MAX_FLASHCARDS} cartões. Exclua um para adicionar outro.</p>}
     </section>
@@ -212,7 +212,7 @@ export default function Flashcards() {
         <span>{todayFlashcardCount(progress)} {todayFlashcardCount(progress) === 1 ? 'flashcard revisado hoje' : 'flashcards revisados hoje'}</span>
         <span>{dueCardCount} {dueCardCount === 1 ? 'cartão para revisar' : 'cartões para revisar'}</span>
       </div>
-      <button onClick={() => showCards(!onlyDue)} className="btn btn-ghost !px-4 !py-2 text-sm">{onlyDue ? 'Ver todos' : 'Revisar pendentes'}</button>
+      <button onClick={() => showCards(!onlyDue)} className={`${onlyDue ? 'btn btn-ghost' : 'btn btn-primary'} !px-4 !py-2 text-sm`}>{onlyDue ? 'Ver todos' : 'Revisar pendentes'}</button>
     </div>
     {card ? <section key={card.id} className="study-card card-in space-y-5">
       <p className="break-words text-xs font-semibold uppercase tracking-[0.14em] text-gray-500 dark:text-white/50">{card.topic} · {index + 1}/{visible.length}</p>
