@@ -97,7 +97,7 @@ html:not(.dark) .study-chart-bar { color: #fff; }
 
 body {
   font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  background: radial-gradient(ellipse 70% 28rem at 50% 0, var(--accent-soft), transparent 75%), var(--bg);
+  background: var(--bg);
   color: var(--fg);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -320,6 +320,13 @@ html:not(.dark) .glass-strong {
   transform: none;
   transition: opacity 420ms var(--ease-smooth-out), transform 420ms var(--ease-smooth-out);
   transition-delay: var(--reveal-delay, 0ms);
+}
+
+/* Firefox repaints the fixed navigation while entrance layers fade in. */
+@supports (-moz-appearance: none) {
+  .reveal, .question-enter, .answer-feedback { animation: none; }
+  .reveal-pending { opacity: 1; transform: none; }
+  [data-reveal].is-revealed { transition: none; }
 }
 
 /* ---------- barras de progresso ---------- */
