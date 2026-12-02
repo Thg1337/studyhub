@@ -271,6 +271,13 @@ html:not(.dark) .glass-strong {
 .nav-sheet-link:hover, .nav-sheet-link[aria-current='page'] { background: var(--surface); color: var(--fg); }
 .nav-sheet-link[aria-current='page'] { font-weight: 600; }
 .nav-sheet-link[data-pending='true'] { color: var(--accent-text); }
+.study-menu[open] > summary { color: var(--fg); background: var(--surface); }
+.study-dropdown {
+  border: 1px solid var(--line-strong);
+  background: var(--bg-raised);
+  box-shadow: 0 20px 48px -22px rgba(0, 0, 0, 0.9);
+}
+.study-dropdown .nav-sheet-link[aria-current='page'] { color: var(--accent-text); background: var(--accent-soft); }
 
 .icon-swap { position: relative; width: 18px; height: 18px; display: block; }
 .icon-swap > svg {

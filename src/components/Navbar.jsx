@@ -32,11 +32,31 @@ export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreload
   const [open, setOpen] = React.useState(false)
   const menuButton = React.useRef(null)
   const studyMenu = React.useRef(null)
+  const studyTrigger = React.useRef(null)
   const reduceMotion = useReducedMotion()
   const { theme, toggle } = useTheme()
   const activeSection = navSection(currentPath)
   const pendingSection = pendingPath && navSection(pendingPath)
   const isActive = (to) => to === activeSection
+
+  React.useEffect(() => {
+    function closeOnOutsideClick(event) {
+      const menu = studyMenu.current
+      if (menu?.open && !menu.contains(event.target)) menu.open = false
+    }
+    function closeOnEscape(event) {
+      if (event.key !== 'Escape' || !studyMenu.current?.open) return
+      event.preventDefault()
+      studyMenu.current.open = false
+      studyTrigger.current?.focus()
+    }
+    document.addEventListener('pointerdown', closeOnOutsideClick)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [])
 
   function handleMenuKey(event) {
     if (!open || event.key !== 'Escape') return
@@ -82,15 +102,17 @@ export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreload
                 />}
               </Link>
             ))}
-            <details ref={studyMenu} className="group relative">
-              <summary className="nav-link cursor-pointer list-none gap-1.5 [&::-webkit-details-marker]:hidden">
-                Meu estudo <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
+            <details ref={studyMenu} className="study-menu group relative" onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
+            }}>
+              <summary ref={studyTrigger} className="nav-link cursor-pointer list-none gap-1.5 [&::-webkit-details-marker]:hidden">
+                Meu estudo <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
               </summary>
-              <div className="glass-strong absolute right-0 top-full z-10 mt-2 min-w-48 rounded-xl p-2 shadow-xl">
+              <div className="study-dropdown absolute right-0 top-full z-10 mt-2 min-w-52 rounded-2xl p-1.5">
                 {studyLinks.map((link) => <Link key={link.to} to={link.to} onClick={closeMenuOnNavigation}
                   onMouseEnter={() => onPreloadRoute?.(link.to)} onFocus={() => onPreloadRoute?.(link.to)}
                   aria-current={isActive(link.to) ? 'page' : undefined}
-                  className="nav-sheet-link block rounded-lg px-3 py-2.5 text-sm">{link.label}</Link>)}
+                  className="nav-sheet-link flex min-h-11 items-center rounded-xl px-3.5 py-2.5 text-sm">{link.label}</Link>)}
               </div>
             </details>
           </nav>
