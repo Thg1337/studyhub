@@ -168,10 +168,8 @@ export default function App() {
   const location = requestedLocation.pathname === deferredLocation.pathname ? requestedLocation : deferredLocation
   const contentRef = useRef(null)
   const previousPath = useRef(location.pathname)
-  const [hasNavigated, setHasNavigated] = useState(false)
   const [pageAnnouncement, setPageAnnouncement] = useState('')
   const pendingPath = requestedLocation.pathname !== location.pathname ? requestedLocation.pathname : null
-  const animateEntrance = hasNavigated || previousPath.current !== location.pathname
   const validPath = getPageMetadata(location.pathname) !== notFoundPage
   useScrollReveal(location.pathname)
 
@@ -192,7 +190,6 @@ export default function App() {
       return
     }
     previousPath.current = location.pathname
-    setHasNavigated(true)
 
     const content = contentRef.current
     if (!content) return
@@ -225,8 +222,7 @@ export default function App() {
               onPreloadRoute={preloadRoute} />
             <span className="sr-only" role="status" aria-live="polite">{pendingPath ? 'Carregando próxima página…' : pageAnnouncement}</span>
             <Suspense fallback={<main id="conteudo-principal" tabIndex="-1" className="mx-auto max-w-7xl px-6 pt-28"><p role="status" className="mb-6 text-muted">Carregando página…</p><div aria-hidden="true" className="space-y-4"><Skeleton className="h-9 w-2/3" /><Skeleton className="h-20 w-full" /><Skeleton className="h-32 w-full" /></div></main>}>
-              <div ref={contentRef} key={location.pathname} id="conteudo-principal" tabIndex="-1"
-                className={animateEntrance ? 'page-enter' : undefined}>
+              <div ref={contentRef} key={location.pathname} id="conteudo-principal" tabIndex="-1">
                 <LoadBoundary fallback={<PageNotice failed />}>
                   <Routes location={location}>
                     <Route path="/" element={

@@ -17,6 +17,8 @@ const options = [
   { key: 'D', text: 'R$ 160,00' }
 ]
 
+let hasShownHero = false
+
 function QuestionPreview() {
   return (
     <div className="hero-preview reveal relative" style={{ '--reveal-delay': '160ms' }}>
@@ -65,6 +67,8 @@ function QuestionPreview() {
 }
 
 export default function Hero() {
+  const playEntrance = !hasShownHero
+  React.useEffect(() => { hasShownHero = true }, [])
   const exam = readExamDraft()
   const { practice, review } = readQuizDrafts()
   const due = reviewQuestions().length
@@ -74,7 +78,7 @@ export default function Hero() {
     : due ? { to: '/quiz/Matemática?estudo=revisao', label: `Revisar ${due} ${due === 1 ? 'questão' : 'questões'}` }
     : { to: '/quiz/Matemática?estudo=treino', label: 'Praticar questões do ENEM' }
   return (
-    <section className="relative overflow-hidden pb-12 pt-28 sm:pb-16 lg:pt-36">
+    <section className={`relative overflow-hidden pb-12 pt-28 sm:pb-16 lg:pt-36 ${playEntrance ? '' : 'hero-seen'}`}>
       <div className="hero-paper-lines" aria-hidden="true" />
 
       <div className="relative mx-auto grid w-full max-w-7xl items-center gap-14 px-6 lg:grid-cols-[1.12fr_0.88fr] lg:gap-12">

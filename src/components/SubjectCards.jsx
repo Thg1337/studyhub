@@ -33,9 +33,9 @@ export default function SubjectCards() {
         </p>
       </div>
 
-      <div className="stagger mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {subjects.map((subject) => (
-          <article key={subject.name} className={`subject-card subject-card--${subjectIdentity[subject.name].tone} group`}>
+          <article key={subject.name} data-reveal className={`subject-card subject-card--${subjectIdentity[subject.name].tone} group`}>
             <div className="subject-card-cover" aria-hidden="true">
               <span className="subject-card-mark">{subjectIdentity[subject.name].mark}</span>
               <subject.icon className="subject-card-icon" />

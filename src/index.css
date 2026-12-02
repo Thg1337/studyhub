@@ -301,6 +301,7 @@ html:not(.dark) .glass-strong {
   animation: reveal-up 420ms var(--ease-smooth-out) both;
   animation-delay: var(--reveal-delay, 0ms);
 }
+.hero-seen .reveal { animation: none; }
 .hero-preview { animation-duration: var(--duration-slow); }
 
 /* ---------- entrada de página ---------- */
@@ -313,8 +314,8 @@ html:not(.dark) .glass-strong {
   to { opacity: 1; transform: none; }
 }
 
-.reveal-enabled [data-reveal] { opacity: 0; transform: translateY(16px); }
-.reveal-enabled [data-reveal].is-revealed {
+.reveal-pending { opacity: 0; transform: translateY(16px); }
+[data-reveal].is-revealed {
   opacity: 1;
   transform: none;
   transition: opacity 420ms var(--ease-smooth-out), transform 420ms var(--ease-smooth-out);
@@ -691,7 +692,7 @@ html:not(.dark) .text-neon-violet { color: #6b6455; }
 html:not(.dark) .text-neon-pink { color: #b4551f; }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal-enabled [data-reveal] { opacity: 1 !important; transform: none !important; }
+  .reveal-pending { opacity: 1 !important; transform: none !important; }
   .page-enter, .nav-loading::before { animation: none !important; }
   .nav-loading::before { margin-inline: auto; }
   .nav-active-indicator { transform: none !important; }
