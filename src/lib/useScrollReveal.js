@@ -3,12 +3,9 @@ import React from 'react'
 /** Revela elementos marcados com `data-reveal` quando entram na viewport. */
 export function useScrollReveal(key) {
   React.useLayoutEffect(() => {
-    const nodes = Array.from(document.querySelectorAll('[data-reveal]:not(.is-revealed)'))
-    if (nodes.length === 0) return undefined
-
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     if (reduced || typeof IntersectionObserver === 'undefined') {
-      nodes.forEach((node) => node.classList.add('is-revealed'))
+      document.querySelectorAll('[data-reveal]').forEach((node) => node.classList.add('is-revealed'))
       return undefined
     }
 
@@ -25,7 +22,12 @@ export function useScrollReveal(key) {
       { threshold: 0.12, rootMargin: '0px 0px -8% 0px' }
     )
 
-    nodes.forEach((node) => observer.observe(node))
-    return () => observer.disconnect()
+    const observeNew = () => {
+      document.querySelectorAll('[data-reveal]:not(.is-revealed)').forEach((node) => observer.observe(node))
+    }
+    observeNew()
+    const mutations = new MutationObserver(observeNew)
+    mutations.observe(document.getElementById('root'), { childList: true, subtree: true })
+    return () => { observer.disconnect(); mutations.disconnect() }
   }, [key])
 }

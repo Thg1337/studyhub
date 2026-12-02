@@ -5,12 +5,14 @@ import { ArrowRight } from 'lucide-react'
 import Navbar from './components/Navbar.jsx'
 import LoadBoundary from './components/LoadBoundary.jsx'
 import Hero from './components/Hero.jsx'
+import Skeleton from './components/Skeleton.jsx'
 import SubjectCards from './components/SubjectCards.jsx'
 import Footer from './components/Footer.jsx'
 import { ToastProvider } from './components/Toast.jsx'
 import { ThemeProvider } from './components/ThemeToggle.jsx'
 import { getPageMetadata, notFoundPage } from './lib/pageMetadata.js'
 import { updateMetadata } from './lib/updateMetadata.js'
+import { useScrollReveal } from './lib/useScrollReveal.js'
 
 const ChatAI = lazy(() => import('./components/ChatAI.jsx'))
 const Scratchpad = lazy(() => import('./components/Scratchpad.jsx'))
@@ -171,6 +173,7 @@ export default function App() {
   const pendingPath = requestedLocation.pathname !== location.pathname ? requestedLocation.pathname : null
   const animateEntrance = hasNavigated || previousPath.current !== location.pathname
   const validPath = getPageMetadata(location.pathname) !== notFoundPage
+  useScrollReveal(location.pathname)
 
   function openChat(context, trigger = document.activeElement) {
     chatTrigger.current = trigger
@@ -221,7 +224,7 @@ export default function App() {
               scratchpadOpen={Boolean(scratchpadOpen)} onToggleScratchpad={() => setScratchpadOpen((value) => !value)}
               onPreloadRoute={preloadRoute} />
             <span className="sr-only" role="status" aria-live="polite">{pendingPath ? 'Carregando próxima página…' : pageAnnouncement}</span>
-            <Suspense fallback={<main id="conteudo-principal" tabIndex="-1" className="px-6 pt-28"><p role="status">Carregando página…</p></main>}>
+            <Suspense fallback={<main id="conteudo-principal" tabIndex="-1" className="mx-auto max-w-7xl px-6 pt-28"><p role="status" className="mb-6 text-muted">Carregando página…</p><div aria-hidden="true" className="space-y-4"><Skeleton className="h-9 w-2/3" /><Skeleton className="h-20 w-full" /><Skeleton className="h-32 w-full" /></div></main>}>
               <div ref={contentRef} key={location.pathname} id="conteudo-principal" tabIndex="-1"
                 className={animateEntrance ? 'page-enter' : undefined}>
                 <LoadBoundary fallback={<PageNotice failed />}>
