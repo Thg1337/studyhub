@@ -115,14 +115,14 @@ export default function ChatAI({ open, onClose, context, returnFocusTo }) {
     <AnimatePresence>
       {open && (
         <motion.div
-          initial={false}
+          initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: reduceMotion ? 0 : 0.3 }}
           className="fixed inset-0 z-[60] flex items-center justify-center p-4 md:p-8"
         >
           <motion.div
-            initial={false}
+            initial={reduceMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
@@ -134,9 +134,9 @@ export default function ChatAI({ open, onClose, context, returnFocusTo }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="studyhub-tutor-title"
-            initial={reduceMotion ? false : { y: 24, scale: 0.97, opacity: 0 }}
+            initial={reduceMotion ? false : { y: 16, scale: 0.97, opacity: 0 }}
             animate={{ y: 0, scale: 1, opacity: 1 }}
-            exit={{ y: 24, scale: 0.97, opacity: 0 }}
+            exit={{ y: 16, scale: 0.97, opacity: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
             className="relative w-full max-w-3xl h-[85vh] supports-[height:100dvh]:h-[85dvh] glass-strong rounded-3xl flex flex-col overflow-hidden shadow-glowv"
           >
@@ -166,8 +166,8 @@ export default function ChatAI({ open, onClose, context, returnFocusTo }) {
                 {messages.map((m, i) => (
                   <motion.div
                     key={i}
-                    initial={reduceMotion ? false : { y: 8 }}
-                    animate={{ y: 0, scale: 1 }}
+                    initial={reduceMotion ? false : { y: 8, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
                     transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                     className={`flex gap-3 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
                   >
