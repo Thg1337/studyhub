@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Brain, CheckCircle2, XCircle, RotateCcw, Play, Loader2, Timer, History, Shuffle, Star, ChevronDown } from 'lucide-react'
 import StudyPageHeader from '../components/StudyPageHeader.jsx'
+import Skeleton from '../components/Skeleton.jsx'
+import CountUp from '../components/CountUp.jsx'
 import { toggleFavorite, isFavorite, updateFavoriteAnswer } from '../lib/favorites.js'
 import { recordResult } from '../lib/spaced.js'
 import { recordStudy, recordAnswer } from '../lib/progress.js'
@@ -34,9 +36,9 @@ const focusPanel = (heading) => {
 }
 const readFormat = (draft) => Object.hasOwn(examFormats, draft?.format) ? draft.format : draft?.realExamMode ? 'combined' : 'custom'
 const MODE_MOTION = {
-  initial: { y: 6 },
-  animate: { y: 0 },
-  exit: { y: 0, transition: { duration: 0 } },
+  initial: { y: 12, opacity: 0 },
+  animate: { y: 0, opacity: 1 },
+  exit: { y: -6, opacity: 0, transition: { duration: 0.15 } },
   transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
 }
 
@@ -801,8 +803,12 @@ export default function Simulados({ onOpenChat }) {
 
         {mode === 'loading' && (
           <motion.div key="loading" {...MODE_MOTION} className="glass rounded-3xl p-6 sm:p-12 text-center">
-            <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4 text-neon-cyan" />
             <p role="status" className="text-muted">{loadingMsg}</p>
+            <div aria-hidden="true" className="mt-6 space-y-4 text-left">
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-14 w-full" count={3} />
+            </div>
             <button type="button" onClick={() => { loadController.current?.abort(); setMode('config') }} className="btn btn-ghost mt-4">Cancelar</button>
           </motion.div>
         )}
@@ -826,7 +832,9 @@ export default function Simulados({ onOpenChat }) {
                 <span className="text-sm text-muted">{questions.length - unanswered} de {questions.length} respondidas</span>
               </div>
             </div>
-            <progress className="w-full mb-5" max={questions.length} value={questions.length - unanswered} aria-label="Questões respondidas" />
+            <div className="mb-5 h-2 overflow-hidden rounded-full bg-surface" role="progressbar" aria-label="Questões respondidas" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={questions.length - unanswered}>
+              <div className="bar-smooth h-full bg-neon-cyan" style={{ transform: `scaleX(${(questions.length - unanswered) / questions.length})` }} />
+            </div>
             <nav className="mb-6 flex max-h-36 flex-wrap gap-1 overflow-y-auto scrollbar-thin pr-1" aria-label="Navegação das questões">
               {questions.map((item, index) => (
                 <button type="button" key={item.id} onClick={() => goToQuestion(index)} aria-current={index === current ? 'step' : undefined}
@@ -837,13 +845,13 @@ export default function Simulados({ onOpenChat }) {
               ))}
             </nav>
 
-            <div key={q.id} className="space-y-5">
+            <div key={q.id} className="question-enter space-y-5">
               <QuestionStem question={q} onZoom={setOpenImage} />
               {expired && <p role="status" className="text-sm text-rose-700 dark:text-rose-300">O tempo desta questão terminou.</p>}
               <div role="group" aria-label="Alternativas" className="space-y-3 mb-8">
                 {q.opts.map((_, index) => <div key={index} className="grid gap-2">
                   <button type="button" onClick={() => handleAnswer(q.id, index)} aria-pressed={answers[q.id] === index}
-                    disabled={expired} className={'w-full text-left px-4 py-3 rounded-2xl border transition-colors ' +
+                    disabled={expired} className={'answer-choice w-full text-left px-4 py-3 rounded-2xl border ' +
                     (answers[q.id] === index ? 'bg-neon-cyan/20 border-neon-cyan/60' : 'glass hover:bg-white/10 border-gray-200 dark:border-white/10')}>
                     <span className="flex items-start gap-3">
                       <span className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-sm font-bold shrink-0">{String.fromCharCode(65 + index)}</span>
@@ -872,7 +880,7 @@ export default function Simulados({ onOpenChat }) {
           <motion.div key="result" {...MODE_MOTION} className="space-y-6">
             <section className="glass rounded-3xl p-6 sm:p-8 text-center" aria-labelledby="resultado-simulado">
               <h2 id="resultado-simulado" tabIndex={-1} ref={focusPanel} className="scroll-mt-28 font-display text-2xl font-bold">Resultado do simulado</h2>
-              <p className="my-3 font-display text-5xl font-bold text-gradient">{result.correctCount} de {result.total}</p>
+              <p className="my-3 font-display text-5xl font-bold text-gradient"><CountUp value={result.correctCount} /> de {result.total}</p>
               <p className="text-sm text-muted">Acertos{result.unanswered ? ' · Em branco: ' + result.unanswered : ''}</p>
               <p className="mt-5 text-sm">Índice diagnóstico {result.overall.score} de 1000 · Faixa estimada {result.overall.low}–{result.overall.high}</p>
               <p className="mt-2 text-xs text-muted">A faixa estima a proporção de acertos com 95% de confiança sob a hipótese de questões comparáveis e independentes. A nota TRI oficial segue outro método.</p>
