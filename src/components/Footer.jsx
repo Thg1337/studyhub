@@ -1,17 +1,16 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight } from 'lucide-react'
 
 const studyLinks = [
-  { to: '/explore', label: 'Explorar matérias' },
-  { to: '/quiz/Matemática', label: 'Prática guiada' },
-  { to: '/simulados', label: 'Simulado completo' }
+  { to: '/explore', label: 'Matérias' },
+  { to: '/quiz/Matemática', label: 'Questões' },
+  { to: '/simulados', label: 'Simulados' }
 ]
 
 const trackLinks = [
-  { to: '/progresso', label: 'Painel de progresso' },
+  { to: '/progresso', label: 'Meu progresso' },
   { to: '/flashcards', label: 'Flashcards' },
-  { to: '/favoritas', label: 'Questões favoritas' }
+  { to: '/favoritas', label: 'Questões salvas' }
 ]
 
 export default function Footer() {
@@ -24,8 +23,7 @@ export default function Footer() {
             <span className="font-display text-lg font-bold tracking-tight text-fg">StudyHub</span>
           </Link>
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted">
-            Questões reais do ENEM, correção comentada e um tutor que explica o erro
-            em vez de só mostrar o gabarito.
+            Pratique com questões do ENEM, entenda seus erros e acompanhe sua evolução.
           </p>
         </div>
 
@@ -36,7 +34,6 @@ export default function Footer() {
               <li key={link.to}>
                 <Link to={link.to} className="inline-flex items-center gap-1 text-sm text-muted transition-colors duration-150 hover:text-fg">
                   {link.label}
-                  <ArrowUpRight className="h-3 w-3 text-faint" aria-hidden="true" />
                 </Link>
               </li>
             ))}
@@ -50,7 +47,6 @@ export default function Footer() {
               <li key={link.to}>
                 <Link to={link.to} className="inline-flex items-center gap-1 text-sm text-muted transition-colors duration-150 hover:text-fg">
                   {link.label}
-                  <ArrowUpRight className="h-3 w-3 text-faint" aria-hidden="true" />
                 </Link>
               </li>
             ))}
@@ -59,8 +55,8 @@ export default function Footer() {
       </div>
 
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-6 text-xs text-faint">
-        <p>© 2026 StudyHub. Seus dados ficam salvos neste navegador.</p>
-        <p>Quando você usa o tutor IA ou busca vídeos, o assunto digitado é enviado ao serviço correspondente. Exporte seus dados para não perder nada.</p>
+        <p>© 2026 StudyHub</p>
+        <p>Seu progresso fica neste navegador. Exporte uma cópia para guardar seus estudos.</p>
       </div>
     </footer>
   )

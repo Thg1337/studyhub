@@ -45,16 +45,16 @@ function preloadRoute(path) {
 
 const method = [
   {
-    title: 'Diagnóstico por área',
-    text: 'Veja seu desempenho por área e a faixa de incerteza do resultado.'
+    title: 'Resolva questões',
+    text: 'Pratique com questões de provas anteriores, por matéria ou em simulados.'
   },
   {
-    title: 'Cada erro vira revisão',
-    text: 'A questão errada entra na fila de revisão espaçada e volta no intervalo certo para fixar.'
+    title: 'Entenda a resposta',
+    text: 'Confira a correção e veja onde seu raciocínio pode melhorar.'
   },
   {
-    title: 'Tutor com contexto',
-    text: 'Peça uma dica ou uma explicação com o texto da questão e, depois da resposta, o gabarito.'
+    title: 'Volte ao que errou',
+    text: 'As questões erradas ficam separadas para você revisar depois.'
   }
 ]
 
@@ -69,10 +69,10 @@ function MethodSection() {
               Método
             </p>
             <h2 className="display-title mt-4 max-w-md font-display text-3xl font-bold sm:text-4xl md:text-5xl">
-              Um ciclo que fecha: erro, explicação, revisão.
+              Pratique, corrija e revise.
             </h2>
             <p className="body-copy mt-5 max-w-sm text-sm leading-relaxed text-muted">
-              Não é sobre responder mais. É sobre entender por que errou e voltar na hora certa.
+              Um caminho simples para estudar com constância e acompanhar seu progresso.
             </p>
             <Link to="/progresso" className="btn btn-ghost mt-8">
               Ver meu progresso <ArrowRight className="h-4 w-4" />
@@ -89,8 +89,13 @@ function MethodSection() {
               className="border-t border-line py-7"
             >
               <div>
-                <h3 className="font-display text-xl font-semibold tracking-tight">{item.title}</h3>
-                <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted">{item.text}</p>
+                <div className="flex items-start gap-5 sm:gap-7">
+                  <span aria-hidden="true" className="font-display text-3xl font-bold leading-none text-accent">0{index + 1}</span>
+                  <div>
+                    <h3 className="font-display text-xl font-semibold tracking-tight">{item.title}</h3>
+                    <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted">{item.text}</p>
+                  </div>
+                </div>
               </div>
             </li>
           ))}
@@ -109,15 +114,13 @@ function ClosingBand() {
           Comece agora
         </p>
         <h2 className="display-title mt-4 max-w-2xl font-display text-3xl font-bold sm:text-4xl md:text-5xl">
-          Uma questão por vez. Até virar rotina.
+          Comece pela matéria que precisa estudar.
         </h2>
         <p className="body-copy mt-4 max-w-md text-sm leading-relaxed text-muted">
-          Sem cadastro e sem assinatura. Abra a prática e comece pela matéria que você mais precisa.
+          A prática é gratuita e não exige cadastro. Seu progresso fica salvo neste navegador.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link to="/quiz/Matemática?estudo=treino" className="btn btn-primary">
-            Abrir a prática <ArrowRight className="h-4 w-4" />
-          </Link>
+          <a href="#materias" className="btn btn-primary">Escolher matéria <ArrowRight className="h-4 w-4" /></a>
           <Link to="/simulados" className="btn btn-ghost">Fazer um simulado</Link>
         </div>
       </div>

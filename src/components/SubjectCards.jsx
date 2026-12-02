@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, Calculator, Globe, FlaskConical, Zap, Leaf, ArrowUpRight, Lightbulb, UsersRound } from 'lucide-react'
+import { BookOpen, Calculator, Globe, FlaskConical, Zap, Leaf, Lightbulb, UsersRound } from 'lucide-react'
 import { subjectIdentity } from '../lib/subjectIdentity.js'
 
 const subjects = [
@@ -25,11 +25,11 @@ export default function SubjectCards() {
             Matérias
           </p>
           <h2 className="display-title mt-4 max-w-xl font-display text-3xl font-bold sm:text-4xl md:text-5xl">
-            Abra uma matéria.
+            Escolha o que estudar.
           </h2>
         </div>
         <p className="body-copy max-w-xs text-sm leading-relaxed text-muted">
-          Matérias do ENEM com aulas, questões e revisão espaçada no mesmo lugar.
+          Comece pelas questões de uma matéria. Seus erros entram na revisão.
         </p>
       </div>
 
@@ -40,15 +40,11 @@ export default function SubjectCards() {
               <span className="subject-card-mark">{subjectIdentity[subject.name].mark}</span>
               <subject.icon className="subject-card-icon" />
             </div>
-            <p className="subject-card-kicker">Caderno de estudo</p>
             <h3 className="mt-2 font-display text-2xl font-bold tracking-tight">{subject.name}</h3>
             <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">{subject.desc}</p>
             <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-              <Link to={`/quiz/${encodeURIComponent(subject.name)}?estudo=${subject.generated ? 'gerar' : 'treino'}${subject.generated ? `&topic=${encodeURIComponent(subject.name)}` : ''}`} className="btn btn-ghost" aria-label={`Praticar ${subject.name}`}>
-                {subject.generated ? 'Gerar questões' : 'Praticar'}
-              </Link>
-              <Link to={`/explore?topic=${encodeURIComponent(subject.name)}`} className="subject-cta min-h-11" aria-label={`Explorar ${subject.name}`}>
-                Explorar matéria <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <Link to={`/quiz/${encodeURIComponent(subject.name)}?estudo=${subject.generated ? 'gerar' : 'treino'}${subject.generated ? `&topic=${encodeURIComponent(subject.name)}` : ''}`} className="btn btn-ghost group-hover:border-accent/50" aria-label={`${subject.generated ? 'Criar treino de' : 'Praticar'} ${subject.name}`}>
+                {subject.generated ? 'Criar treino' : 'Praticar questões'} <span aria-hidden="true">→</span>
               </Link>
             </div>
           </article>

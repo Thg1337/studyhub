@@ -4,19 +4,13 @@ import { Link } from 'react-router-dom'
 import { readExamDraft } from '../lib/examStorage.js'
 import { readQuizDrafts, reviewQuestions } from '../lib/studyDraft.js'
 
-const facts = [
-  ['Simulados por dia', '1º e 2º dia do ENEM'],
-  ['Até 180 questões', 'no simulado de treino'],
-  ['100% gratuito', 'sem cadastro']
-]
-
 const options = [
   { key: 'A', text: 'R$ 135,00' },
   { key: 'B', text: 'R$ 140,00' },
   { key: 'C', text: 'R$ 150,00', correct: true },
-  { key: 'D', text: 'R$ 160,00' }
+  { key: 'D', text: 'R$ 160,00' },
+  { key: 'E', text: 'R$ 180,00' }
 ]
-
 let hasShownHero = false
 
 function QuestionPreview() {
@@ -25,7 +19,6 @@ function QuestionPreview() {
       <div className="preview">
         <div className="preview-bar">
           <span className="inline-flex items-center gap-2">
-            <span className="preview-dots" aria-hidden="true"><i /><i /><i /></span>
             Prática · Matemática
           </span>
           <span className="text-faint">Exemplo</span>
@@ -33,7 +26,7 @@ function QuestionPreview() {
 
         <div className="p-5 sm:p-6">
           <div className="flex items-center justify-between text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-faint">
-            <span>Questão comentada</span>
+            <span>Veja como funciona</span>
           </div>
 
           <p className="mt-4 text-[0.95rem] leading-relaxed text-fg">
@@ -76,7 +69,7 @@ export default function Hero() {
     : practice ? { to: '/quiz/Geral?estudo=continuar-pratica', label: 'Continuar meu treino' }
     : review ? { to: '/quiz/Geral?estudo=continuar-revisao', label: 'Continuar minha revisão' }
     : due ? { to: '/quiz/Matemática?estudo=revisao', label: `Revisar ${due} ${due === 1 ? 'questão' : 'questões'}` }
-    : { to: '/quiz/Matemática?estudo=treino', label: 'Praticar questões do ENEM' }
+    : null
   return (
     <section className={`relative overflow-hidden pb-12 pt-28 sm:pb-16 lg:pt-36 ${playEntrance ? '' : 'hero-seen'}`}>
       <div className="hero-paper-lines" aria-hidden="true" />
@@ -85,41 +78,30 @@ export default function Hero() {
         <div>
           <p className="eyebrow reveal" style={{ '--reveal-delay': '0ms' }}>
             <span className="eyebrow-dot" aria-hidden="true" />
-            Seu espaço de estudo para o ENEM
+            Questões, correção e revisão para o ENEM
           </p>
 
           <h1 className="display-title mt-5 font-display text-[clamp(2.05rem,4.7vw,3.9rem)] font-bold">
-            <span className="reveal block" style={{ '--reveal-delay': '70ms' }}>Pratique. Entenda.</span>
+            <span className="reveal block" style={{ '--reveal-delay': '70ms' }}>Estude uma matéria.</span>
             <span className="reveal block" style={{ '--reveal-delay': '140ms' }}>
-              <span className="text-accent">Volte melhor.</span>
+              <span className="text-accent">Entenda cada erro.</span>
             </span>
           </h1>
 
           <p className="reveal body-copy mt-6 max-w-xl text-base leading-relaxed text-muted sm:text-lg" style={{ '--reveal-delay': '210ms' }}>
-            Questões reais do ENEM, correções que mostram o caminho e revisão dos seus erros.
-            Seu progresso fica salvo neste navegador.
+            Escolha uma matéria, resolva questões do ENEM e volte aos assuntos que precisam de revisão.
           </p>
 
           <div className="reveal mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center" style={{ '--reveal-delay': '280ms' }}>
-            <Link to={next.to} className="btn btn-primary !whitespace-normal w-full sm:w-auto">
+            {next ? <Link to={next.to} className="btn btn-primary !whitespace-normal w-full sm:w-auto">
               {next.label} <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-            {!exam && !practice && !review && !due && <a href="#materias" className="btn btn-ghost w-full sm:w-auto">Escolher matéria</a>}
+            </Link> : <a href="#materias" className="btn btn-primary w-full sm:w-auto">Escolher matéria <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>}
+            <Link to="/simulados" className="btn btn-ghost w-full sm:w-auto">Fazer um simulado</Link>
           </div>
 
-          <p className="reveal mt-4 text-sm text-muted" style={{ '--reveal-delay': '310ms' }}>
-            Quer variar o treino?{' '}
-            <Link to="/quiz/Geral?estudo=gerar" className="home-ai-link">Gerar questões com IA <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
+          <p className="reveal mt-8 border-t border-line pt-5 text-sm text-muted" style={{ '--reveal-delay': '350ms' }}>
+            Gratuito, sem cadastro. Seu progresso fica salvo neste navegador.
           </p>
-
-          <dl className="reveal mt-10 grid grid-cols-3 gap-4 border-t border-line pt-6 sm:flex sm:flex-wrap sm:gap-x-8 sm:gap-y-4" style={{ '--reveal-delay': '350ms' }}>
-            {facts.map(([term, detail]) => (
-              <div key={term}>
-                <dt className="font-display text-sm font-semibold text-fg">{term}</dt>
-                <dd className="mt-0.5 text-xs text-faint">{detail}</dd>
-              </div>
-            ))}
-          </dl>
         </div>
 
         <QuestionPreview />

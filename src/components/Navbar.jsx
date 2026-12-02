@@ -1,20 +1,22 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence, useIsPresent, useReducedMotion } from 'framer-motion'
-import { Sparkles, Menu, X, Sun, Moon, ArrowUpRight, Pencil } from 'lucide-react'
+import { MessageCircle, Menu, X, Sun, Moon, Pencil, ChevronDown } from 'lucide-react'
 import { useTheme } from './ThemeToggle.jsx'
 
 const practicePath = '/quiz/Matemática'
 
 const links = [
   { to: '/', label: 'Início' },
-  { to: practicePath, label: 'Prática' },
+  { to: practicePath, label: 'Questões' },
   { to: '/simulados', label: 'Simulados' },
-  { to: '/explore', label: 'Explorar' },
+  { to: '/explore', label: 'Matérias' },
   { to: '/flashcards', label: 'Flashcards' },
-  { to: '/favoritas', label: 'Favoritas' },
-  { to: '/progresso', label: 'Progresso' }
+  { to: '/favoritas', label: 'Salvas' },
+  { to: '/progresso', label: 'Meu progresso' }
 ]
+const mainLinks = links.filter((link) => ['Início', 'Questões', 'Simulados', 'Matérias'].includes(link.label))
+const studyLinks = links.filter((link) => ['Flashcards', 'Salvas', 'Meu progresso'].includes(link.label))
 
 function navSection(path) {
   const normalized = path?.replace(/\/+$/, '').toLowerCase() || '/'
@@ -29,6 +31,7 @@ function MobileSheet(props) {
 export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreloadRoute, scratchpadOpen, onToggleScratchpad }) {
   const [open, setOpen] = React.useState(false)
   const menuButton = React.useRef(null)
+  const studyMenu = React.useRef(null)
   const reduceMotion = useReducedMotion()
   const { theme, toggle } = useTheme()
   const activeSection = navSection(currentPath)
@@ -45,6 +48,7 @@ export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreload
   function closeMenuOnNavigation(event) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     setOpen(false)
+    if (studyMenu.current) studyMenu.current.open = false
   }
 
   return (
@@ -57,7 +61,7 @@ export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreload
           </Link>
 
           <nav className="hidden lg:flex lg:items-center lg:gap-0.5" aria-label="Navegação principal">
-            {links.map((link) => (
+            {mainLinks.map((link) => (
               <Link
                 key={link.to}
                 to={link.to}
@@ -78,6 +82,17 @@ export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreload
                 />}
               </Link>
             ))}
+            <details ref={studyMenu} className="group relative">
+              <summary className="nav-link cursor-pointer list-none gap-1.5 [&::-webkit-details-marker]:hidden">
+                Meu estudo <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <div className="glass-strong absolute right-0 top-full z-10 mt-2 min-w-48 rounded-xl p-2 shadow-xl">
+                {studyLinks.map((link) => <Link key={link.to} to={link.to} onClick={closeMenuOnNavigation}
+                  onMouseEnter={() => onPreloadRoute?.(link.to)} onFocus={() => onPreloadRoute?.(link.to)}
+                  aria-current={isActive(link.to) ? 'page' : undefined}
+                  className="nav-sheet-link block rounded-lg px-3 py-2.5 text-sm">{link.label}</Link>)}
+              </div>
+            </details>
           </nav>
 
           <div className="flex items-center gap-2">
@@ -99,7 +114,7 @@ export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreload
             </button>
 
             <button type="button" onClick={(event) => onOpenChat('', event.currentTarget)} className="btn btn-ghost !hidden !px-4 !py-2.5 lg:!inline-flex">
-              <Sparkles className="h-4 w-4" /> Tutor IA
+              <MessageCircle className="h-4 w-4" aria-hidden="true" /> Tirar dúvida
             </button>
 
             <button
@@ -129,7 +144,8 @@ export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreload
               className="nav-sheet glass-strong mt-2 rounded-2xl p-3 lg:hidden"
             >
               <nav className="flex flex-col" aria-label="Navegação móvel">
-                {links.map((link) => (
+                <p className="px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-faint">Começar a estudar</p>
+                {mainLinks.map((link) => (
                   <Link
                     key={link.to}
                     to={link.to}
@@ -141,8 +157,14 @@ export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreload
                     className="nav-sheet-link flex items-center justify-between rounded-xl px-4 py-3 text-sm transition-colors duration-150"
                   >
                     {link.label}
-                    <ArrowUpRight className="h-3.5 w-3.5 text-faint" />
                   </Link>
+                ))}
+                <p className="px-4 pb-1 pt-5 text-xs font-semibold uppercase tracking-wider text-faint">Meu estudo</p>
+                {studyLinks.map((link) => (
+                  <Link key={link.to} to={link.to} onClick={closeMenuOnNavigation}
+                    onMouseEnter={() => onPreloadRoute?.(link.to)} onFocus={() => onPreloadRoute?.(link.to)}
+                    aria-current={isActive(link.to) ? 'page' : undefined}
+                    className="nav-sheet-link rounded-xl px-4 py-3 text-sm">{link.label}</Link>
                 ))}
               </nav>
               <div className="mt-2 grid grid-cols-2 gap-2">
@@ -151,7 +173,7 @@ export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreload
                   <Pencil className="h-4 w-4" aria-hidden="true" /> Rascunho
                 </button>
                 <button type="button" onClick={() => { setOpen(false); onOpenChat('', menuButton.current) }} className="btn btn-ghost !px-2">
-                  <Sparkles className="h-4 w-4" /> Abrir tutor IA
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" /> Tirar dúvida
                 </button>
               </div>
             </MobileSheet>

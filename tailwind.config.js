@@ -5,8 +5,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        display: ['"Space Grotesk"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        body: ['"Inter"', 'ui-sans-serif', 'system-ui', 'sans-serif']
+        display: ['"Geist Variable"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        body: ['"Geist Variable"', 'ui-sans-serif', 'system-ui', 'sans-serif']
       },
       colors: {
         ink: {
