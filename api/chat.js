@@ -6,6 +6,8 @@ const isAllowedOrigin = createOriginChecker()
 
 function sanitizeMessages(messages) {
   if (!Array.isArray(messages) || messages.length > 40) return null
+  if (messages.some((message) => !message || typeof message !== 'object' || Array.isArray(message))) return null
+  if (messages.some((message) => Object.keys(message).some((key) => !['role', 'content'].includes(key)))) return null
   if (messages.some((m) => typeof m?.content !== 'string' || m.content.length > 4000)) return null
   if (messages.reduce((total, m) => total + m.content.length, 0) > 40000) return null
   return messages
@@ -36,7 +38,11 @@ export default async function handler(req, res) {
     return
   }
 
-  const body = req.body || {}
+  const body = req.body
+  if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some((key) => !['messages', 'system', 'model', 'temperature', 'max_tokens'].includes(key))) {
+    res.status(400).json({ error: 'Corpo da requisição inválido' })
+    return
+  }
   const messages = sanitizeMessages(body.messages)
   if (!messages || messages.length === 0 || typeof body.system !== 'undefined' && (typeof body.system !== 'string' || body.system.length > 4000)) {
     res.status(400).json({ error: 'Mensagens inválidas ou acima do limite' })
