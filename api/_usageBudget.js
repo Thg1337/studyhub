@@ -84,17 +84,21 @@ export function reserveYouTubeRequest(env = process.env, now = new Date()) {
 async function reserveRequest(service, configuredLimit, day, env, ipRate) {
   if (!configuredLimit) return 'unconfigured'
   const limit = Number(configuredLimit)
-  if (!Number.isSafeInteger(limit) || limit < 1 || !env.UPSTASH_REDIS_REST_TOKEN) return 'unavailable'
+  // The Vercel integration provides the KV_* names. Select a complete pair from one source.
+  const explicitRedis = env.UPSTASH_REDIS_REST_URL !== undefined || env.UPSTASH_REDIS_REST_TOKEN !== undefined
+  const urlValue = explicitRedis ? env.UPSTASH_REDIS_REST_URL : env.KV_REST_API_URL
+  const token = explicitRedis ? env.UPSTASH_REDIS_REST_TOKEN : env.KV_REST_API_TOKEN
+  if (!Number.isSafeInteger(limit) || limit < 1 || !urlValue || !token) return 'unavailable'
 
   try {
-    const url = new URL(env.UPSTASH_REDIS_REST_URL)
+    const url = new URL(urlValue)
     if (url.protocol !== 'https:' || !url.hostname.endsWith('.upstash.io')) return 'unavailable'
     const scope = env.VERCEL_ENV || 'local'
     const dailyKey = `studyhub:${service}:${scope}:${day}`
     const keys = [dailyKey]
     const limits = [limit]
     if (ipRate) {
-      const ipHash = createHmac('sha256', env.UPSTASH_REDIS_REST_TOKEN)
+      const ipHash = createHmac('sha256', token)
         .update(`studyhub:chat:ip:${scope}:${ipRate.window}:${ipRate.ipGroup}`)
         .digest('hex')
       // Use the existing budget key as the hash tag so both keys share a Redis slot.
@@ -103,7 +107,7 @@ async function reserveRequest(service, configuredLimit, day, env, ipRate) {
     }
     const response = await fetch(url.origin, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${env.UPSTASH_REDIS_REST_TOKEN}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(['EVAL', RESERVE, keys.length, ...keys, ...limits]),
       redirect: 'error',
       signal: AbortSignal.timeout(2000)

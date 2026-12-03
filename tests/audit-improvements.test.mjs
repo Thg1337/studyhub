@@ -37,3 +37,18 @@ test('em preview reserva apenas a cota agregada e trata indisponibilidade', asyn
   result = null
   assert.equal(await reserveChatRequest(env, date), 'unavailable')
 })
+
+test('usa o par Redis do Marketplace sem combinar URL e token de origens diferentes', async (t) => {
+  const env = { CHAT_DAILY_REQUEST_LIMIT: '20', KV_REST_API_URL: 'https://managed.upstash.io',
+    KV_REST_API_TOKEN: 'managed-test-token', VERCEL_ENV: 'production' }
+  const date = new Date('2026-12-03T12:00:00Z')
+  const req = { headers: { 'x-vercel-forwarded-for': '192.0.2.10' } }
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://managed.upstash.io')
+    assert.equal(options.headers.Authorization, 'Bearer managed-test-token')
+    return Response.json({ result: 1 })
+  })
+  assert.equal(await reserveChatRequest(env, date, req), 'allowed')
+  assert.equal(await reserveChatRequest({ ...env, UPSTASH_REDIS_REST_URL: 'https://other.upstash.io' }, date, req), 'unavailable')
+  assert.equal(fetch.mock.callCount(), 1)
+})

@@ -12,7 +12,8 @@ As funções em `api/` atendem o tutor de IA e a busca de vídeos. As questões 
 | `CHAT_DAILY_REQUEST_LIMIT` | Teto compartilhado de solicitações diárias à Groq | Obrigatório para o chat em produção |
 | `CHAT_IP_REQUESTS_PER_MINUTE` | Limite de tentativas por minuto por IP IPv4 ou prefixo IPv6 | Opcional. Em produção, o padrão é 12 |
 | `YOUTUBE_DAILY_REQUEST_LIMIT` | Teto compartilhado opcional de buscas diárias ao YouTube | Cota diária de vídeos |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Conexão com o contador Redis | Qualquer teto diário compartilhado ativo |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Credenciais Redis geradas pela integração da Vercel | Qualquer teto diário compartilhado ativo |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Par alternativo para uma instância da Upstash configurada fora da integração | Quando o Redis for configurado manualmente |
 
 Configure as chaves nas variáveis de ambiente do projeto que executa as funções. Não use prefixo `VITE_` nem coloque chaves no código do frontend: variáveis com esse prefixo são incluídas no bundle do navegador. Se uma chave estiver ausente, somente a rota correspondente retorna HTTP 500 com uma mensagem de configuração.
 
@@ -39,7 +40,7 @@ Em sucesso, a rota devolve a resposta JSON da Groq. A consulta ao provedor expir
 
 ### Teto diário da IA
 
-Antes do deploy de produção, configure `CHAT_DAILY_REQUEST_LIMIT` como um inteiro positivo no ambiente da Vercel e forneça `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` de uma instância Redis da Upstash. Mantenha o token apenas no servidor. O contador reinicia à meia-noite UTC e guarda apenas a contagem agregada de solicitações enviadas ao provedor, inclusive quando o provedor falha. Cada solicitação pode pedir no máximo 3.000 tokens de saída. O orçamento diário conta solicitações ao provedor.
+Antes do deploy de produção, configure `CHAT_DAILY_REQUEST_LIMIT` como um inteiro positivo no ambiente da Vercel e conecte uma instância Redis da Upstash ao projeto. O Marketplace configura `KV_REST_API_URL` e `KV_REST_API_TOKEN` automaticamente. Mantenha o token apenas no servidor. O contador reinicia à meia-noite UTC e guarda apenas a contagem agregada de solicitações enviadas ao provedor, inclusive quando o provedor falha. Cada solicitação pode pedir no máximo 3.000 tokens de saída. O orçamento diário conta solicitações ao provedor.
 
 Em produção, o chat retorna 503 se o teto estiver ausente, a configuração for inválida ou o contador estiver indisponível. Ao atingir a cota, a função retorna 429. Em desenvolvimento e preview, o teto é opcional.
 
