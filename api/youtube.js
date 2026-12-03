@@ -17,7 +17,7 @@ async function loadVideoSearch(q, maxResults, apiKey) {
   const quotaError = { status: 429, code: 'youtube_daily_limit', message: 'Limite diário de busca de vídeos atingido', retryAfter: reset }
   const budget = await reserveYouTubeRequest(process.env, now)
   if (budget === 'limited') return quotaError
-  if (budget === 'unavailable') return { status: 503, code: 'budget_unavailable', message: 'Busca de vídeos temporariamente indisponível' }
+  if (budget === 'unavailable' || process.env.NODE_ENV === 'production' && budget === 'unconfigured') return { status: 503, code: 'budget_unavailable', message: 'Busca de vídeos temporariamente indisponível' }
 
   const signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
   try {

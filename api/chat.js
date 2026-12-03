@@ -68,7 +68,7 @@ export default async function handler(req, res) {
     reportProvider('chat', startedAt, 429, 'chat_daily_limit')
     return sendProviderError(res, 429, 'chat_daily_limit', 'Limite diário da IA atingido', nextDailyReset(now, 'chat').toUTCString())
   }
-  if (budget === 'unavailable') {
+  if (budget === 'unavailable' || process.env.NODE_ENV === 'production' && budget === 'unconfigured') {
     reportProvider('chat', startedAt, 503, 'budget_unavailable')
     return sendProviderError(res, 503, 'budget_unavailable', 'IA temporariamente indisponível')
   }
