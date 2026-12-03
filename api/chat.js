@@ -34,7 +34,7 @@ export default async function handler(req, res) {
 
   const apiKey = process.env.GROQ_API_KEY
   if (!apiKey) {
-    res.status(500).json({ error: 'GROQ_API_KEY não configurada no servidor' })
+    res.status(503).json({ error: 'IA temporariamente indisponível' })
     return
   }
 

@@ -43,7 +43,7 @@ export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' })
 
   const apiKey = process.env.YOUTUBE_API_KEY
-  if (!apiKey) return res.status(500).json({ error: 'YOUTUBE_API_KEY não configurada no servidor' })
+  if (!apiKey) return res.status(503).json({ error: 'Busca de vídeos temporariamente indisponível' })
 
   const q = String(req.query?.q || '').trim().slice(0, 200)
   const maxResults = Math.min(12, Math.max(1, Math.trunc(Number(req.query?.maxResults) || 6)))
