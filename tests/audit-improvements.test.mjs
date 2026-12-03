@@ -20,15 +20,15 @@ test('divide a revisão sem exceder o limite de caracteres da API', () => {
   for (const batch of batches) assert.ok(JSON.stringify(batch.map(questionForReview)).length <= 4000)
 })
 
-test('reserva apenas a cota agregada e trata indisponibilidade', async (t) => {
+test('em preview reserva apenas a cota agregada e trata indisponibilidade', async (t) => {
   assert.equal(await reserveChatRequest({}), 'unconfigured')
   const env = { CHAT_DAILY_REQUEST_LIMIT: '20', UPSTASH_REDIS_REST_URL: 'https://test.upstash.io',
-    UPSTASH_REDIS_REST_TOKEN: 'fake', VERCEL_ENV: 'production' }
+    UPSTASH_REDIS_REST_TOKEN: 'fake', VERCEL_ENV: 'preview' }
   const date = new Date('2026-11-25T21:00:00Z')
   let result = 1
   t.mock.method(globalThis, 'fetch', async (_url, request) => {
     const command = JSON.parse(request.body)
-    assert.deepEqual(command.slice(2), [1, 'studyhub:chat:production:2026-11-25', 20])
+    assert.deepEqual(command.slice(2), [1, 'studyhub:chat:preview:2026-11-25', 20])
     return { ok: true, json: async () => ({ result }) }
   })
   assert.equal(await reserveChatRequest(env, date), 'allowed')

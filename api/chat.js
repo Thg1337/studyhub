@@ -1,5 +1,5 @@
 import { createOriginChecker } from './_origin.js'
-import { nextDailyReset, reserveChatRequest } from './_usageBudget.js'
+import { nextChatIpReset, nextDailyReset, reserveChatRequest } from './_usageBudget.js'
 import { reportProvider, sendProviderError } from './_provider.js'
 
 const isAllowedOrigin = createOriginChecker()
@@ -57,7 +57,11 @@ export default async function handler(req, res) {
 
   const startedAt = Date.now()
   const now = new Date(startedAt)
-  const budget = await reserveChatRequest(process.env, now)
+  const budget = await reserveChatRequest(process.env, now, req)
+  if (budget === 'ip_limited') {
+    reportProvider('chat', startedAt, 429, 'chat_ip_rate_limit')
+    return sendProviderError(res, 429, 'chat_ip_rate_limit', 'Muitas solicitações de IA. Aguarde um instante.', nextChatIpReset(now).toUTCString())
+  }
   if (budget === 'limited') {
     reportProvider('chat', startedAt, 429, 'chat_daily_limit')
     return sendProviderError(res, 429, 'chat_daily_limit', 'Limite diário da IA atingido', nextDailyReset(now, 'chat').toUTCString())

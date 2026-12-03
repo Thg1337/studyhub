@@ -10,6 +10,7 @@ As funções em `api/` atendem o tutor de IA e a busca de vídeos. As questões 
 | `YOUTUBE_API_KEY` | Autentica o servidor na YouTube Data API | `GET /api/youtube` |
 | `ALLOWED_ORIGIN` | Lista opcional de origens adicionais, separadas por vírgula | Chamadas de outras origens em produção |
 | `CHAT_DAILY_REQUEST_LIMIT` | Teto compartilhado de solicitações diárias à Groq | Obrigatório para o chat em produção |
+| `CHAT_IP_REQUESTS_PER_MINUTE` | Limite de tentativas por minuto por IP IPv4 ou prefixo IPv6 | Opcional. Em produção, o padrão é 12 |
 | `YOUTUBE_DAILY_REQUEST_LIMIT` | Teto compartilhado opcional de buscas diárias ao YouTube | Cota diária de vídeos |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Conexão com o contador Redis | Qualquer teto diário compartilhado ativo |
 
@@ -38,9 +39,11 @@ Em sucesso, a rota devolve a resposta JSON da Groq. A consulta ao provedor expir
 
 ### Teto diário da IA
 
-Antes do deploy de produção, configure `CHAT_DAILY_REQUEST_LIMIT` como um inteiro positivo no ambiente da Vercel e forneça `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` de uma instância Redis da Upstash. Mantenha o token apenas no servidor. O contador reinicia à meia-noite UTC e guarda apenas a contagem agregada de solicitações enviadas ao provedor, inclusive quando o provedor falha. Cada solicitação pode pedir no máximo 3.000 tokens de saída. O orçamento diário limita solicitações, e o limite por IP continua separado.
+Antes do deploy de produção, configure `CHAT_DAILY_REQUEST_LIMIT` como um inteiro positivo no ambiente da Vercel e forneça `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` de uma instância Redis da Upstash. Mantenha o token apenas no servidor. O contador reinicia à meia-noite UTC e guarda apenas a contagem agregada de solicitações enviadas ao provedor, inclusive quando o provedor falha. Cada solicitação pode pedir no máximo 3.000 tokens de saída. O orçamento diário conta solicitações ao provedor.
 
 Em produção, o chat retorna 503 se o teto estiver ausente, a configuração for inválida ou o contador estiver indisponível. Ao atingir a cota, a função retorna 429. Em desenvolvimento e preview, o teto é opcional.
+
+Em produção, a função também aplica 12 solicitações por minuto por endereço IPv4 ou prefixo IPv6 /64. Ajuste o limite com `CHAT_IP_REQUESTS_PER_MINUTE`. Na Vercel a função usa o endereço informado pela plataforma em `x-vercel-forwarded-for`. Requisições sem um endereço válido retornam 503. O Redis reserva as duas cotas em uma operação, sem guardar o IP em texto claro. O contador por IP expira em até dois minutos após a última reserva. Para testar o limite em preview ou localmente, configure também o teto diário e o Redis.
 
 ## `GET /api/youtube`
 
@@ -59,12 +62,12 @@ Configure `YOUTUBE_DAILY_REQUEST_LIMIT` com um inteiro positivo para ativar o or
 | 400 | Entrada inválida, termo de busca ausente ou modelo não permitido |
 | 403 | Origem não permitida em produção |
 | 405 | Método HTTP incorreto |
-| 429 | Limite diário de IA ou vídeo, limite do provedor ou da proteção da plataforma |
+| 429 | Limite diário de IA ou vídeo, limite por IP ou limite do provedor |
 | 500 | Chave ausente ou erro interno da função |
 | 502 | Falha do provedor |
-| 503 | Contador do teto diário indisponível |
+| 503 | Contador indisponível ou configuração incompleta do limite |
 | 504 | Tempo esgotado ao consultar o provedor |
 
-As funções retornam JSON com a propriedade `error`. Nos casos de cota, retornam também `code` com `chat_daily_limit`, `youtube_daily_limit`, `chat_provider_rate_limit` ou `youtube_provider_rate_limit`. A resposta de cota diária inclui `Retry-After` com o horário de reinício. A resposta de limite do provedor repassa esse cabeçalho quando disponível. Uma resposta gerada pela plataforma pode ter outro formato.
+As funções retornam JSON com a propriedade `error`. Nos casos de cota, retornam também `code` com `chat_daily_limit`, `youtube_daily_limit`, `chat_provider_rate_limit`, `chat_ip_rate_limit` ou `youtube_provider_rate_limit`. As respostas de cota diária e de limite por IP incluem `Retry-After` com o horário de reinício. A resposta de limite do provedor repassa esse cabeçalho quando disponível. Uma resposta gerada pela plataforma pode ter outro formato.
 
 Em produção, as integrações registram eventos `studyhub.provider` com serviço, código HTTP, resultado e duração. Os logs contêm os resultados e tempos do provedor, sem registrar termos de busca, conversas ou chaves.

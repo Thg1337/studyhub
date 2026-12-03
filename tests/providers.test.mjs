@@ -54,20 +54,22 @@ test('em produção só consulta a Groq depois de reservar a cota global', async
   withEnv(t, {
     GROQ_API_KEY: 'test-key',
     VERCEL_ENV: 'production',
+    CHAT_IP_REQUESTS_PER_MINUTE: undefined,
     CHAT_DAILY_REQUEST_LIMIT: undefined,
     UPSTASH_REDIS_REST_URL: 'https://test.upstash.io',
     UPSTASH_REDIS_REST_TOKEN: 'test-token'
   })
   let redisAvailable = false
   const payload = { choices: [{ message: { content: 'Resposta' } }] }
-  const fetch = t.mock.method(globalThis, 'fetch', async (url) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (url === 'https://test.upstash.io') {
+      assert.deepEqual(JSON.parse(options.body).slice(5), [10, 12])
       return redisAvailable ? Response.json({ result: 1 }) : new Response(null, { status: 503 })
     }
     assert.equal(url, 'https://api.groq.com/openai/v1/chat/completions')
     return Response.json(payload)
   })
-  const req = { headers, method: 'POST', body: { messages: [{ role: 'user', content: 'Pergunta' }] } }
+  const req = { headers: { ...headers, 'x-vercel-forwarded-for': '192.0.2.10' }, method: 'POST', body: { messages: [{ role: 'user', content: 'Pergunta' }] } }
   const missingLimit = response()
   await chat(req, missingLimit)
   assert.equal(missingLimit.code, 503)
@@ -86,6 +88,49 @@ test('em produção só consulta a Groq depois de reservar a cota global', async
   assert.equal(fetch.mock.callCount(), 3)
   assert.equal(accepted.code, 200)
   assert.deepEqual(accepted.body, payload)
+})
+
+test('esgota a janela por IP usando o endereço da Vercel, sem chamar a Groq', async (t) => {
+  withEnv(t, {
+    GROQ_API_KEY: 'test-key',
+    VERCEL_ENV: 'production',
+    CHAT_DAILY_REQUEST_LIMIT: '100',
+    CHAT_IP_REQUESTS_PER_MINUTE: '2',
+    UPSTASH_REDIS_REST_URL: 'https://test.upstash.io',
+    UPSTASH_REDIS_REST_TOKEN: 'test-token'
+  })
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-03T12:00:42Z'))
+  const redisCommands = []
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://test.upstash.io')
+    redisCommands.push(JSON.parse(options.body))
+    return Response.json({ result: 2 })
+  })
+  const req = { method: 'POST', body: { messages: [{ role: 'user', content: 'Pergunta' }] } }
+  for (const [trusted, forwarded] of [
+    ['2001:db8::5', '192.0.2.11'],
+    ['2001:0db8:0:0:1234::2', '192.0.2.12'],
+    ['192.0.2.10', '192.0.2.13'],
+    ['::ffff:192.0.2.10', '192.0.2.14']
+  ]) {
+    const res = response()
+    await chat({ ...req, headers: { ...headers, 'x-vercel-forwarded-for': trusted, 'x-forwarded-for': forwarded } }, res)
+    assert.equal(res.code, 429)
+    assert.equal(res.body.code, 'chat_ip_rate_limit')
+    assert.equal(res.headers.get('Retry-After'), 'Thu, 03 Dec 2026 12:01:00 GMT')
+  }
+  const missingTrustedIp = response()
+  await chat({ ...req, headers: { ...headers, 'x-forwarded-for': '192.0.2.15' } }, missingTrustedIp)
+  assert.equal(missingTrustedIp.code, 503)
+  assert.equal(fetch.mock.callCount(), 4)
+
+  assert.equal(redisCommands[0][2], 2)
+  assert.equal(redisCommands[0][3], 'studyhub:chat:production:2026-12-03')
+  assert.equal(redisCommands[0][4], redisCommands[1][4])
+  assert.equal(redisCommands[2][4], redisCommands[3][4])
+  assert.notEqual(redisCommands[0][4], redisCommands[2][4])
+  assert.match(redisCommands[0][4], /^\{studyhub:chat:production:2026-12-03\}:ip:\d+:[a-f0-9]{64}$/)
+  assert.deepEqual(redisCommands[0].slice(5), [100, 2])
 })
 
 test('reutiliza chamadas de vídeos simultâneas e guarda a resposta', async (t) => {
