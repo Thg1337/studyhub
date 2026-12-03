@@ -1,4 +1,4 @@
-// Optional shared daily request budget. Stores only an aggregate UTC-day counter.
+// Shared daily request budgets backed by Redis.
 const RESERVE = `
 local used = tonumber(redis.call('GET', KEYS[1]) or '0')
 if used >= tonumber(ARGV[1]) then return 0 end
@@ -23,7 +23,9 @@ export function nextDailyReset(now, service) {
   return nextDate
 }
 
-export function reserveChatRequest(env = process.env, now = new Date()) {
+export async function reserveChatRequest(env = process.env, now = new Date()) {
+  const isProduction = (env.VERCEL_ENV || env.NODE_ENV) === 'production'
+  if (isProduction && !env.CHAT_DAILY_REQUEST_LIMIT) return 'unavailable'
   return reserveRequest('chat', env.CHAT_DAILY_REQUEST_LIMIT, now.toISOString().slice(0, 10), env)
 }
 

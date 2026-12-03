@@ -50,6 +50,44 @@ test('expõe o limite diário de IA e o horário de reinício sem consultar a Gr
   assert.match(error.message, /horário local/)
 })
 
+test('em produção só consulta a Groq depois de reservar a cota global', async (t) => {
+  withEnv(t, {
+    GROQ_API_KEY: 'test-key',
+    VERCEL_ENV: 'production',
+    CHAT_DAILY_REQUEST_LIMIT: undefined,
+    UPSTASH_REDIS_REST_URL: 'https://test.upstash.io',
+    UPSTASH_REDIS_REST_TOKEN: 'test-token'
+  })
+  let redisAvailable = false
+  const payload = { choices: [{ message: { content: 'Resposta' } }] }
+  const fetch = t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url === 'https://test.upstash.io') {
+      return redisAvailable ? Response.json({ result: 1 }) : new Response(null, { status: 503 })
+    }
+    assert.equal(url, 'https://api.groq.com/openai/v1/chat/completions')
+    return Response.json(payload)
+  })
+  const req = { headers, method: 'POST', body: { messages: [{ role: 'user', content: 'Pergunta' }] } }
+  const missingLimit = response()
+  await chat(req, missingLimit)
+  assert.equal(missingLimit.code, 503)
+  assert.equal(missingLimit.body.code, 'budget_unavailable')
+  assert.equal(fetch.mock.callCount(), 0)
+
+  process.env.CHAT_DAILY_REQUEST_LIMIT = '10'
+  const failedCounter = response()
+  await chat(req, failedCounter)
+  assert.equal(failedCounter.code, 503)
+  assert.equal(fetch.mock.callCount(), 1)
+
+  redisAvailable = true
+  const accepted = response()
+  await chat(req, accepted)
+  assert.equal(fetch.mock.callCount(), 3)
+  assert.equal(accepted.code, 200)
+  assert.deepEqual(accepted.body, payload)
+})
+
 test('reutiliza chamadas de vídeos simultâneas e guarda a resposta', async (t) => {
   withEnv(t, { YOUTUBE_API_KEY: 'test-key', YOUTUBE_DAILY_REQUEST_LIMIT: undefined })
   const payload = { items: [{ id: { videoId: 'fixture' } }] }

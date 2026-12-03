@@ -9,7 +9,7 @@ As funções em `api/` atendem o tutor de IA e a busca de vídeos. As questões 
 | `GROQ_API_KEY` | Autentica o servidor na API da Groq | `POST /api/chat` |
 | `YOUTUBE_API_KEY` | Autentica o servidor na YouTube Data API | `GET /api/youtube` |
 | `ALLOWED_ORIGIN` | Lista opcional de origens adicionais, separadas por vírgula | Chamadas de outras origens em produção |
-| `CHAT_DAILY_REQUEST_LIMIT` | Teto compartilhado opcional de solicitações diárias à Groq | Cota diária do tutor |
+| `CHAT_DAILY_REQUEST_LIMIT` | Teto compartilhado de solicitações diárias à Groq | Obrigatório para o chat em produção |
 | `YOUTUBE_DAILY_REQUEST_LIMIT` | Teto compartilhado opcional de buscas diárias ao YouTube | Cota diária de vídeos |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Conexão com o contador Redis | Qualquer teto diário compartilhado ativo |
 
@@ -36,11 +36,11 @@ Corpo JSON:
 
 Em sucesso, a rota devolve a resposta JSON da Groq. A consulta ao provedor expira após 25 segundos.
 
-### Teto diário opcional da IA
+### Teto diário da IA
 
-Para ativar um teto compartilhado entre as funções, configure `CHAT_DAILY_REQUEST_LIMIT` como um inteiro positivo no ambiente da Vercel e forneça `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` de uma instância Redis da Upstash. Mantenha o token apenas no servidor. O contador reinicia à meia-noite UTC e guarda apenas a contagem agregada de solicitações enviadas ao provedor, inclusive quando o provedor falha. Cada solicitação pode pedir no máximo 3.000 tokens de saída. O orçamento diário limita solicitações, e o limite por IP continua separado.
+Antes do deploy de produção, configure `CHAT_DAILY_REQUEST_LIMIT` como um inteiro positivo no ambiente da Vercel e forneça `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` de uma instância Redis da Upstash. Mantenha o token apenas no servidor. O contador reinicia à meia-noite UTC e guarda apenas a contagem agregada de solicitações enviadas ao provedor, inclusive quando o provedor falha. Cada solicitação pode pedir no máximo 3.000 tokens de saída. O orçamento diário limita solicitações, e o limite por IP continua separado.
 
-Sem `CHAT_DAILY_REQUEST_LIMIT`, o orçamento diário fica desativado. Com ele ativo, a função retorna 429 ao atingir o teto ou 503 se o contador compartilhado estiver indisponível.
+Em produção, o chat retorna 503 se o teto estiver ausente, a configuração for inválida ou o contador estiver indisponível. Ao atingir a cota, a função retorna 429. Em desenvolvimento e preview, o teto é opcional.
 
 ## `GET /api/youtube`
 
