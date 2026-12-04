@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { extname, resolve } from 'node:path'
+import { localApi } from './scripts/local-api.js'
 import { getPageMetadata, notFoundPage, pageMetaElements, publicPages, SITE_URL } from './src/lib/pageMetadata.js'
 
 function escapeHtml(value) {
@@ -78,6 +79,6 @@ function pageDocuments() {
 }
 
 export default defineConfig({
-  plugins: [react(), pageDocuments()],
+  plugins: [react(), pageDocuments(), localApi()],
   server: { port: 5173, open: true }
 })
