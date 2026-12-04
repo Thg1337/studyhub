@@ -1,9 +1,8 @@
-import { createOriginChecker } from './_origin.js'
-import { nextDailyReset, reserveChatRequest } from './_usageBudget.js'
+import { getAuthenticatedUser, isAccountOrigin } from './_auth.js'
+import { getUserPlan } from './_billing.js'
+import { nextDailyReset, reserveChatRequest, reserveIpRequest, reserveUserDailyRequest, reserveUserRequest } from './_usageBudget.js'
 import { reportProvider, sendProviderError } from './_provider.js'
 import { systemForTask } from './_chatPrompts.js'
-
-const isAllowedOrigin = createOriginChecker()
 
 function sanitizeMessages(messages) {
   if (!Array.isArray(messages) || messages.length > 40) return null
@@ -22,16 +21,19 @@ const MAX_REQUEST_BYTES = 176_000
 
 const UPSTREAM_TIMEOUT_MS = 25000
 
-export default async function handler(req, res) {
+export function createChatHandler({ authenticate = getAuthenticatedUser, readPlan = getUserPlan } = {}) {
+  return (req, res) => handleChat(req, res, authenticate, readPlan)
+}
+
+export default createChatHandler()
+
+async function handleChat(req, res, authenticate, readPlan) {
   res.setHeader?.('Cache-Control', 'no-store')
-  if (!isAllowedOrigin(req)) {
-    res.status(403).json({ error: 'Origem não permitida' })
-    return
-  }
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' })
     return
   }
+  if (!isAccountOrigin(req)) return res.status(403).json({ error: 'Origem não permitida' })
 
   const apiKey = process.env.GROQ_API_KEY
   if (!apiKey) {
@@ -75,14 +77,43 @@ export default async function handler(req, res) {
 
   const startedAt = Date.now()
   const now = new Date(startedAt)
+  const nextMinute = new Date((Math.floor(startedAt / 60000) + 1) * 60000).toUTCString()
+  const requiresBudget = process.env.NODE_ENV === 'production'
+  const unavailable = (status) => status === 'unavailable' || (requiresBudget && status === 'unconfigured')
+  const unavailableResponse = () => sendProviderError(res, 503, 'budget_unavailable', 'IA temporariamente indisponível')
+  const shortLimit = () => sendProviderError(res, 429, 'chat_rate_limit', 'Aguarde para fazer outra solicitação', nextMinute)
+  const ipRate = await reserveIpRequest(req, 'chat', process.env, now)
+  if (ipRate === 'limited') return shortLimit()
+  if (unavailable(ipRate)) return unavailableResponse()
+
+  let user
+  let plan
+  try {
+    user = await authenticate(req)
+    if (!user) return res.status(401).json({ code: 'sign_in_required', error: 'Entre na sua conta para usar a IA' })
+    plan = await readPlan(user.id)
+    if (plan !== 'free' && plan !== 'premium') return unavailableResponse()
+  } catch {
+    return unavailableResponse()
+  }
+
+  const userRate = await reserveUserRequest(user.id, process.env, now)
+  if (userRate === 'limited') return shortLimit()
+  if (unavailable(userRate)) return unavailableResponse()
+  const userDaily = await reserveUserDailyRequest(user.id, plan, process.env, now)
+  if (userDaily === 'limited') {
+    return sendProviderError(res, 429, 'chat_daily_limit', 'Limite diário da IA atingido', nextDailyReset(now, 'chat').toUTCString())
+  }
+  if (unavailable(userDaily)) return unavailableResponse()
+
   const budget = await reserveChatRequest(process.env, now)
   if (budget === 'limited') {
     reportProvider('chat', startedAt, 429, 'chat_daily_limit')
     return sendProviderError(res, 429, 'chat_daily_limit', 'Limite diário da IA atingido', nextDailyReset(now, 'chat').toUTCString())
   }
-  if (budget === 'unavailable' || process.env.NODE_ENV === 'production' && budget === 'unconfigured') {
+  if (unavailable(budget)) {
     reportProvider('chat', startedAt, 503, 'budget_unavailable')
-    return sendProviderError(res, 503, 'budget_unavailable', 'IA temporariamente indisponível')
+    return unavailableResponse()
   }
 
   const controller = new AbortController()

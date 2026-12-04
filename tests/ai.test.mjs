@@ -2,12 +2,19 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { askAI, cleanAIResponse } from '../src/lib/ai.js'
 import { serviceHttpError, serviceNetworkError } from '../src/lib/serviceErrors.js'
-import chatHandler from '../api/chat.js'
+import { createChatHandler } from '../api/chat.js'
+
+const chatHandler = createChatHandler({
+  authenticate: async () => ({ id: 'test-user' }),
+  readPlan: async () => 'free'
+})
 
 test('a revisão de questões envia temperatura zero ao provedor', async () => {
   const originalFetch = globalThis.fetch
   const originalKey = process.env.GROQ_API_KEY
+  const originalOrigin = process.env.APP_ORIGIN
   process.env.GROQ_API_KEY = 'test-key'
+  process.env.APP_ORIGIN = 'https://studyhub.test'
   let payload
   globalThis.fetch = async (_url, init) => {
     payload = JSON.parse(init.body)
@@ -24,6 +31,8 @@ test('a revisão de questões envia temperatura zero ao provedor', async () => {
     globalThis.fetch = originalFetch
     if (originalKey === undefined) delete process.env.GROQ_API_KEY
     else process.env.GROQ_API_KEY = originalKey
+    if (originalOrigin === undefined) delete process.env.APP_ORIGIN
+    else process.env.APP_ORIGIN = originalOrigin
   }
 })
 
