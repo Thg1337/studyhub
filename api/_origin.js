@@ -44,6 +44,7 @@ export function isOriginAllowed({
   expected,
   referer = '',
   secFetchSite = '',
+  method = 'GET',
   allowedOrigins = [],
   isProd = false
 }) {
@@ -56,10 +57,10 @@ export function isOriginAllowed({
   if (normalizedOrigin && normalizedExpected && normalizedOrigin === normalizedExpected) return true
 
   // GET same-origin: sem Origin, mas com Sec-Fetch-Site: same-origin.
-  if (secFetchSite === 'same-origin') return true
+  if (!normalizedOrigin && method === 'GET' && secFetchSite === 'same-origin') return true
 
   // Fallback para navegadores antigos que não enviam Sec-Fetch-Site.
-  if (!normalizedOrigin && normalizedExpected && urlOrigin(referer) === normalizedExpected) return true
+  if (!normalizedOrigin && method === 'GET' && normalizedExpected && urlOrigin(referer) === normalizedExpected) return true
 
   if (!normalizedOrigin) return false
   return allowedOrigins.map(normalize).includes(normalizedOrigin)
@@ -73,6 +74,6 @@ export function createOriginChecker(env = process.env) {
   const isProd = env.NODE_ENV === 'production'
 
   return function check(req) {
-    return isOriginAllowed({ ...getRequestOrigin(req), allowedOrigins, isProd })
+    return isOriginAllowed({ ...getRequestOrigin(req), method: req.method, allowedOrigins, isProd })
   }
 }

@@ -76,6 +76,12 @@ test('GET cross-site não se disfarça de same-origin', () => {
   )
 })
 
+test('aceita fallback apenas para GET sem Origin explícito', () => {
+  const metadata = { expected: SITE, secFetchSite: 'same-origin', referer: SITE, isProd: true }
+  assert.equal(isOriginAllowed({ ...metadata, method: 'POST' }), false)
+  assert.equal(isOriginAllowed({ ...metadata, origin: 'https://outro.example' }), false)
+})
+
 test('createOriginChecker usa ALLOWED_ORIGIN e NODE_ENV do ambiente', () => {
   const prod = createOriginChecker({ NODE_ENV: 'production', ALLOWED_ORIGIN: 'https://a.example, https://b.example' })
   const makeReq = (origin) => ({ headers: { origin, 'x-forwarded-host': 'studyhub-sage-phi.vercel.app', 'x-forwarded-proto': 'https' } })
