@@ -66,7 +66,12 @@ function fetchAI(topic, signal) {
 }
 
 async function fetchVideos(topic, signal) {
-  const response = await fetch(`/api/youtube?q=${encodeURIComponent(`${topic} aula`)}&maxResults=6`, { signal })
+  const response = await fetch('/api/youtube', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ q: `${topic} aula`, maxResults: 6 }),
+    signal
+  })
     .catch(() => { throw serviceNetworkError('vídeos') })
   if (!response.ok) throw await serviceResponseError('vídeos', response)
   const data = await response.json().catch(() => { throw serviceHttpError('vídeos', 503) })
@@ -178,10 +183,9 @@ export default function Explore() {
     if (!selected) return
     focusTopic.current = selected
     setTopic(selected)
-    if (selected === urlTopic) {
-      search(selected)
-      if (selected === activeTopic) focusResults()
-    } else setSearchParams({ topic: selected })
+    if (urlTopic) setSearchParams({}, { replace: true })
+    search(selected)
+    if (selected === activeTopic) focusResults()
   }
 
   const handleSearch = (event) => {
@@ -190,23 +194,13 @@ export default function Explore() {
   }
 
   React.useEffect(() => {
-    setTopic(urlTopic)
-    if (urlTopic) search(urlTopic)
-    else {
-      setActiveTopic('')
-      setSummary(null)
-      setSummaryError('')
-      setError('')
-      setVideoError('')
-      setLoadingAI(false)
-      setLoadingVideos(false)
-      setLoadingSummary(false)
-    }
-    return () => {
-      searchRequest.current?.abort()
-      summaryRequest.current?.abort()
-    }
-  }, [urlTopic, search])
+    if (urlTopic) setTopic(urlTopic)
+  }, [urlTopic])
+
+  React.useEffect(() => () => {
+    searchRequest.current?.abort()
+    summaryRequest.current?.abort()
+  }, [])
 
   React.useLayoutEffect(() => {
     if (activeTopic && focusTopic.current === activeTopic) focusResults()

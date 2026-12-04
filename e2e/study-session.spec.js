@@ -103,7 +103,7 @@ test('Explorar inicia sugestões, espera o clique no vídeo e oculta respostas d
       : 'Explicação de teste'
     return route.fulfill({ json: { choices: [{ finish_reason: 'stop', message: { content } }] } })
   })
-  await page.route('**/api/youtube?*', (route) => route.fulfill({
+  await page.route('**/api/youtube', (route) => route.fulfill({
     json: { items: [{ id: { videoId: 'abcdefghijk' }, snippet: { title: 'Aula de teste', channelTitle: 'Canal didático' } }] }
   }))
   await page.route('https://www.youtube.com/embed/**', (route) => route.fulfill({ body: '<main>Player de teste</main>' }))

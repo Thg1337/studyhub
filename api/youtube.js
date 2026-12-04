@@ -1,6 +1,6 @@
 import { createOriginChecker } from './_origin.js'
 import { reportProvider, sendProviderError } from './_provider.js'
-import { nextDailyReset, reserveYouTubeRequest } from './_usageBudget.js'
+import { nextDailyReset, reserveIpRequest, reserveYouTubeRequest } from './_usageBudget.js'
 
 const isAllowedOrigin = createOriginChecker()
 const UPSTREAM_TIMEOUT_MS = 15000
@@ -21,8 +21,10 @@ async function loadVideoSearch(q, maxResults, apiKey) {
 
   const signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
   try {
-    const params = new URLSearchParams({ part: 'snippet', q, type: 'video', maxResults, key: apiKey })
-    const response = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`, { signal })
+    const params = new URLSearchParams({ part: 'snippet', q, type: 'video', maxResults })
+    const response = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`, {
+      signal, headers: { 'X-Goog-Api-Key': apiKey }, redirect: 'error'
+    })
     const data = await response.json()
     if (response.status === 403 || response.status === 429) {
       const reasons = Array.isArray(data?.error?.errors) ? data.error.errors.map((item) => item?.reason) : []
@@ -40,16 +42,27 @@ async function loadVideoSearch(q, maxResults, apiKey) {
 
 export default async function handler(req, res) {
   if (!isAllowedOrigin(req)) return res.status(403).json({ error: 'Origem não permitida' })
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' })
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
+  if (!/^application\/json(?:\s*;|$)/i.test(req.headers?.['content-type'] || '')) {
+    return res.status(415).json({ error: 'Use application/json' })
+  }
 
   const apiKey = process.env.YOUTUBE_API_KEY
   if (!apiKey) return res.status(503).json({ error: 'Busca de vídeos temporariamente indisponível' })
 
-  const q = String(req.query?.q || '').trim().slice(0, 200)
-  const maxResults = Math.min(12, Math.max(1, Math.trunc(Number(req.query?.maxResults) || 6)))
-  if (!q) return res.status(400).json({ error: 'Parâmetro q é obrigatório' })
+  const { q: topic, maxResults = 6 } = req.body || {}
+  if (typeof topic !== 'string' || !topic.trim() || topic.length > 200 ||
+    !Number.isInteger(maxResults) || maxResults < 1 || maxResults > 12) {
+    return res.status(400).json({ error: 'Busca inválida' })
+  }
+  const q = topic.trim()
 
   const startedAt = Date.now()
+  const rate = await reserveIpRequest(req, 'youtube', process.env, new Date(startedAt))
+  if (rate === 'limited') return sendProviderError(res, 429, 'youtube_rate_limit', 'Aguarde para buscar mais vídeos', '60')
+  if (rate === 'unavailable' || (process.env.NODE_ENV === 'production' && rate === 'unconfigured')) {
+    return sendProviderError(res, 503, 'budget_unavailable', 'Busca de vídeos temporariamente indisponível')
+  }
   const cacheKey = JSON.stringify([q.toLocaleLowerCase('pt-BR'), maxResults])
   const cached = searchCache.get(cacheKey)
   if (cached?.freshUntil > startedAt) {

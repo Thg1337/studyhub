@@ -66,7 +66,7 @@ test('foca o assunto e anuncia os resultados de Explorar sem recriar a região',
     await pendingExplanation
     await route.fulfill({ json: { choices: [{ message: { content: 'Explicação reservada para o teste' } }] } })
   })
-  await page.route('**/api/youtube?*', (route) => route.fulfill({ json: { items: [] } }))
+  await page.route('**/api/youtube', (route) => route.fulfill({ json: { items: [] } }))
   await page.goto('/explore')
   const announcement = page.getByRole('status', { name: 'Status da explicação' })
   const originalStatus = await announcement.elementHandle()
