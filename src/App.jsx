@@ -22,12 +22,14 @@ const loadSimulados = () => import('./pages/Simulados.jsx')
 const loadFlashcards = () => import('./pages/Flashcards.jsx')
 const loadFavoritas = () => import('./pages/Favoritas.jsx')
 const loadProgresso = () => import('./pages/Progresso.jsx')
+const loadConta = () => import('./pages/Conta.jsx')
 const Quiz = lazy(loadQuiz)
 const Explore = lazy(loadExplore)
 const Simulados = lazy(loadSimulados)
 const Flashcards = lazy(loadFlashcards)
 const Favoritas = lazy(loadFavoritas)
 const Progresso = lazy(loadProgresso)
+const Conta = lazy(loadConta)
 
 const routeLoaders = {
   '/quiz': loadQuiz,
@@ -35,7 +37,8 @@ const routeLoaders = {
   '/simulados': loadSimulados,
   '/flashcards': loadFlashcards,
   '/favoritas': loadFavoritas,
-  '/progresso': loadProgresso
+  '/progresso': loadProgresso,
+  '/conta': loadConta
 }
 
 function preloadRoute(path) {
@@ -242,6 +245,7 @@ export default function App() {
                     <Route path="/flashcards" element={<Flashcards />} />
                     <Route path="/favoritas" element={<Favoritas onOpenChat={openChat} />} />
                     <Route path="/progresso" element={<Progresso />} />
+                    <Route path="/conta" element={<Conta />} />
                     <Route path="*" element={<PageNotice />} />
                   </Routes>
                 </LoadBoundary>

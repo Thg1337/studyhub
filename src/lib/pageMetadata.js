@@ -36,6 +36,12 @@ const staticPages = {
     description: 'Acompanhe suas metas, revisões e desempenho nas questões do ENEM.',
     file: 'progresso.html',
     noindex: true
+  },
+  '/conta': {
+    title: 'Minha conta | StudyHub',
+    description: 'Acesse sua conta e gerencie sua assinatura do StudyHub.',
+    file: 'conta.html',
+    noindex: true
   }
 }
 
