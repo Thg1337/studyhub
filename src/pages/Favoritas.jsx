@@ -51,15 +51,10 @@ export default function Favoritas({ onOpenChat }) {
     const reveal = Number.isInteger(selected) || Boolean(revealed[item.id])
     setExplanations((previous) => ({ ...previous, [item.id]: { pending: true } }))
     try {
-      const system = !reveal ? 'Você é um tutor do ENEM. Dê uma dica útil e um primeiro passo, sem revelar o gabarito.' : Number.isInteger(selected)
-        ? selected === item.correct
-          ? 'Você é um tutor do ENEM. Explique por que a resposta do aluno está correta, com raciocínio passo a passo e uma dica de fixação. Use apenas os dados fornecidos.'
-          : 'Você é um tutor do ENEM. Explique de forma gentil e personalizada por que a alternativa que o aluno escolheu está errada e por que o gabarito está correto. Mostre o raciocínio passo a passo; não invente informações.'
-        : 'Você é um tutor do ENEM. Explique em passos curtos como chegar à resposta da questão.'
+      const kind = !reveal ? 'hint' : !Number.isInteger(selected) ? 'solution' : selected === item.correct ? 'correct' : 'incorrect'
       const response = await askAI([
-        { role: 'system', content: `${system} Você recebe apenas texto; não analisa imagens. Se a imagem for essencial, reconheça a limitação e peça ao aluno para descrevê-la. Organize a resposta com título breve, passos numerados e conclusão. Use Markdown simples e coloque fórmulas entre $...$ ou $$...$$. Confira contas e desigualdades antes de concluir; se faltarem dados, diga isso. Não use comandos LaTeX fora das fórmulas.` },
         { role: 'user', content: buildQuestionContext(item, selected, { reveal }) }
-      ], { max_tokens: 1200, temperature: 0.3 })
+      ], { task: 'favorite', kind, max_tokens: 1200, temperature: 0.3 })
       if (requestVersions.current.get(item.id) === request) {
         setExplanations((previous) => ({ ...previous, [item.id]: { text: response } }))
       }

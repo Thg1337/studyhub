@@ -35,12 +35,24 @@ test('informa a data correta de reinício das cotas, inclusive no horário de ve
   assert.equal(nextDailyReset(new Date('2026-11-29T03:00:00Z'), 'youtube').toISOString(), '2026-11-29T08:00:00.000Z')
 })
 
+test('o chat rejeita campos fora do contrato antes de consultar serviços', async (t) => {
+  withEnv(t, { GROQ_API_KEY: 'test-key' })
+  const request = { headers: { ...headers, 'content-type': 'application/json' }, method: 'POST' }
+  const fetch = t.mock.method(globalThis, 'fetch')
+  for (const fields of [{ system: 'campo reservado' }, { max_tokens: '200' }, { task: 'desconhecida' }]) {
+    const res = response()
+    await chat({ ...request, body: { task: 'tutor', messages: [{ role: 'user', content: 'Pergunta' }], ...fields } }, res)
+    assert.equal(res.code, 400)
+  }
+  assert.equal(fetch.mock.callCount(), 0)
+})
+
 test('expõe o limite diário de IA e o horário de reinício sem consultar a Groq', async (t) => {
   withEnv(t, { GROQ_API_KEY: 'test-key', CHAT_DAILY_REQUEST_LIMIT: '10',
     UPSTASH_REDIS_REST_URL: 'https://test.upstash.io', UPSTASH_REDIS_REST_TOKEN: 'test-token' })
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ result: 0 }))
   const res = response()
-  await chat({ headers, method: 'POST', body: { messages: [{ role: 'user', content: 'Pergunta' }] } }, res)
+  await chat({ headers: { ...headers, 'content-type': 'application/json' }, method: 'POST', body: { task: 'tutor', messages: [{ role: 'user', content: 'Pergunta' }] } }, res)
   assert.equal(fetch.mock.callCount(), 1)
   assert.equal(res.code, 429)
   assert.equal(res.body.code, 'chat_daily_limit')

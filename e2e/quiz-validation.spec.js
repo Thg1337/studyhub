@@ -48,9 +48,9 @@ test('gera a Prática com questões distintas e gabaritos confirmados', async ({
   const classifications = []
   const requests = []
   await page.route('**/api/chat', async (route) => {
-    const { system, messages } = route.request().postDataJSON()
+    const { task, messages } = route.request().postDataJSON()
     let reply
-    if (system.startsWith('Classifique o assunto')) {
+    if (task === 'classify') {
       classifications.push(messages[0].content)
       reply = { subject: 'Português' }
     } else {

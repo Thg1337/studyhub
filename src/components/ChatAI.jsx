@@ -7,11 +7,6 @@ import useModalFocus from '../lib/useModalFocus.js'
 
 const AIResponse = React.lazy(() => import('./AIResponse.jsx'))
 
-const SYSTEM_PROMPT = `Você é um tutor de estudos amigável, didático e paciente. Responda em português do Brasil.
-Simplifique conceitos, use exemplos claros e curtos. Se o aluno errar, corrija com gentileza.
-Mantenha respostas concisas (até ~120 palavras) e focadas no aprendizado.
-Você recebe somente texto. Quando a pergunta depender de uma figura ausente, explique a limitação e peça ao aluno que descreva a figura. Preserve qualquer orientação de dica sem revelar o gabarito.
-Organize em parágrafos curtos ou passos numerados com Markdown simples. Coloque fórmulas entre $...$ ou $$...$$, confira as contas e não use comandos LaTeX fora das fórmulas.`
 
 export default function ChatAI({ open, onClose, context, returnFocusTo }) {
   const [messages, setMessages] = React.useState([])
@@ -74,15 +69,13 @@ export default function ChatAI({ open, onClose, context, returnFocusTo }) {
     setTyping(true)
 
     try {
-      const systemContent = context
-        ? `${SYSTEM_PROMPT}\n\nContexto atual (questão/assunto que o aluno está estudando):\n${context}`
-        : SYSTEM_PROMPT
       const apiMessages = nextMessages.slice(1)
         .filter((message) => !message.failed)
         .slice(-8)
         .map((m) => ({ role: m.role, content: m.text }))
 
-      const reply = await askAI([{ role: 'system', content: systemContent }, ...apiMessages], {
+      const reply = await askAI(apiMessages, {
+        task: 'tutor', context,
         max_tokens: 900,
         signal: controller.signal
       })

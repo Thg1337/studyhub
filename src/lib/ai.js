@@ -14,15 +14,8 @@ export function cleanAIResponse(text) {
 }
 
 export async function askAI(messages, options = {}) {
-  const systemParts = []
-  const rest = []
-  for (const m of Array.isArray(messages) ? messages : []) {
-    if (m?.role === 'system') systemParts.push(String(m?.content ?? ''))
-    else rest.push({ role: m?.role === 'assistant' ? 'assistant' : 'user', content: String(m?.content ?? '') })
-  }
-  const system = systemParts.join('\n\n').slice(0, 4000)
   const initialMaxTokens = options.max_tokens || 1024
-  const { signal, timeoutMs = 30000 } = options
+  const { task = 'tutor', count, kind, context, signal, timeoutMs = 30000 } = options
 
   const doFetch = async (maxTokens) => {
     signal?.throwIfAborted()
@@ -33,11 +26,13 @@ export async function askAI(messages, options = {}) {
       signal: requestSignal,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        messages: rest,
-        system,
+        messages,
+        task,
+        count,
+        kind,
+        context: context?.slice(0, 3500),
         max_tokens: maxTokens,
-        temperature: options.temperature ?? 0.7,
-        model: options.model
+        temperature: options.temperature ?? 0.7
       })
     }).catch(() => {
       signal?.throwIfAborted()

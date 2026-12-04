@@ -98,7 +98,7 @@ test('usa Enter nos controles sem avançar e renderiza fórmulas, figuras e impr
 test('Explorar inicia sugestões, espera o clique no vídeo e oculta respostas de revisão', async ({ page }) => {
   await page.route('**/api/chat', (route) => {
     const request = route.request().postDataJSON()
-    const content = request.system.includes('array JSON')
+    const content = request.task === 'material' && request.kind === 'revisao'
       ? JSON.stringify([{ question: 'Pergunta de revisão de teste', answer: 'Resposta de revisão de teste' }])
       : 'Explicação de teste'
     return route.fulfill({ json: { choices: [{ finish_reason: 'stop', message: { content } }] } })

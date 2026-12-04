@@ -15,9 +15,11 @@ test('a revisão de questões envia temperatura zero ao provedor', async () => {
   }
   const response = { status(code) { this.code = code; return this }, json(value) { this.body = value } }
   try {
-    await chatHandler({ method: 'POST', headers: { origin: 'https://studyhub.test', host: 'studyhub.test', 'x-forwarded-proto': 'https' }, body: { messages: [{ role: 'user', content: 'Confira o gabarito' }], temperature: 0 } }, response)
+    await chatHandler({ method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://studyhub.test', host: 'studyhub.test', 'x-forwarded-proto': 'https' }, body: { task: 'review', messages: [{ role: 'user', content: 'Confira o gabarito' }], temperature: 0 } }, response)
     assert.equal(response.code, 200)
     assert.equal(payload.temperature, 0)
+    assert.equal(payload.messages[0].role, 'system')
+    assert.match(payload.messages[0].content, /Resolva cada questão/)
   } finally {
     globalThis.fetch = originalFetch
     if (originalKey === undefined) delete process.env.GROQ_API_KEY

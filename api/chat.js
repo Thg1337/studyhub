@@ -1,6 +1,7 @@
 import { createOriginChecker } from './_origin.js'
 import { nextDailyReset, reserveChatRequest } from './_usageBudget.js'
 import { reportProvider, sendProviderError } from './_provider.js'
+import { systemForTask } from './_chatPrompts.js'
 
 const isAllowedOrigin = createOriginChecker()
 
@@ -8,21 +9,21 @@ function sanitizeMessages(messages) {
   if (!Array.isArray(messages) || messages.length > 40) return null
   if (messages.some((message) => !message || typeof message !== 'object' || Array.isArray(message))) return null
   if (messages.some((message) => Object.keys(message).some((key) => !['role', 'content'].includes(key)))) return null
-  if (messages.some((m) => typeof m?.content !== 'string' || m.content.length > 4000)) return null
+  if (messages.some(({ role, content }) => !['user', 'assistant'].includes(role) ||
+    typeof content !== 'string' || content.length > 4000)) return null
   if (messages.reduce((total, m) => total + m.content.length, 0) > 40000) return null
   return messages
-    .map((m) => {
-      const role = m?.role === 'assistant' ? 'assistant' : 'user'
-      return { role, content: m.content }
-    })
     .filter((m) => m.content.trim().length > 0)
 }
 
 const MODEL = 'openai/gpt-oss-20b'
+const REQUEST_FIELDS = new Set(['messages', 'task', 'kind', 'count', 'context', 'temperature', 'max_tokens'])
+const MAX_REQUEST_BYTES = 176_000
 
 const UPSTREAM_TIMEOUT_MS = 25000
 
 export default async function handler(req, res) {
+  res.setHeader?.('Cache-Control', 'no-store')
   if (!isAllowedOrigin(req)) {
     res.status(403).json({ error: 'Origem não permitida' })
     return
@@ -38,28 +39,39 @@ export default async function handler(req, res) {
     return
   }
 
+  if (!/^application\/json(?:\s*;|$)/i.test(req.headers?.['content-type'] || '')) {
+    return res.status(415).json({ error: 'Use application/json' })
+  }
   const body = req.body
-  if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some((key) => !['messages', 'system', 'model', 'temperature', 'max_tokens'].includes(key))) {
+  if (Number(req.headers?.['content-length']) > MAX_REQUEST_BYTES ||
+    !body || typeof body !== 'object' || Array.isArray(body) ||
+    Object.keys(body).some((key) => !REQUEST_FIELDS.has(key))) {
     res.status(400).json({ error: 'Corpo da requisição inválido' })
     return
   }
   const messages = sanitizeMessages(body.messages)
-  if (!messages || messages.length === 0 || typeof body.system !== 'undefined' && (typeof body.system !== 'string' || body.system.length > 4000)) {
+  const { task, kind, count, context, temperature = 0.7, max_tokens = 1024 } = body
+  const validOptions = typeof task === 'string' &&
+    (kind === undefined || typeof kind === 'string' && kind.length <= 16 && ['favorite', 'material'].includes(task)) &&
+    (count === undefined || task === 'flashcards' && Number.isInteger(count)) &&
+    (context === undefined || task === 'tutor' && typeof context === 'string' && context.length <= 3500) &&
+    Number.isFinite(temperature) && temperature >= 0 && temperature <= 2 &&
+    Number.isInteger(max_tokens) && max_tokens >= 1 && max_tokens <= 3000
+  const system = validOptions ? systemForTask(body) : null
+  if (!system || !messages?.length || messages.at(-1).role !== 'user' ||
+    (task === 'tutor' ? messages.length > 8 : messages.length !== 1) ||
+    Buffer.byteLength(JSON.stringify(body)) > MAX_REQUEST_BYTES) {
     res.status(400).json({ error: 'Mensagens inválidas ou acima do limite' })
     return
   }
-  const system = String(body.system || '').trim()
-  const finalMessages = system ? [{ role: 'system', content: system }, ...messages] : messages
-
-  if (body.model && body.model !== MODEL) {
-    res.status(400).json({ error: 'Modelo não permitido' })
-    return
+  const finalMessages = [{ role: 'system', content: system }, ...messages]
+  if (context) {
+    const last = finalMessages.at(-1)
+    finalMessages[finalMessages.length - 1] = {
+      role: 'user',
+      content: JSON.stringify({ contextoDaQuestao: context, pergunta: last.content })
+    }
   }
-  const requestedTemperature = body.temperature == null ? 0.7 : Number(body.temperature)
-  const temperature = Number.isFinite(requestedTemperature)
-    ? Math.min(2, Math.max(0, requestedTemperature))
-    : 0.7
-  const max_tokens = Math.min(3000, Math.max(1, Math.trunc(Number(body.max_tokens)) || 1024))
 
   const startedAt = Date.now()
   const now = new Date(startedAt)
@@ -100,7 +112,10 @@ export default async function handler(req, res) {
       return sendProviderError(res, 502, 'provider_payload', 'Resposta inválida do provedor de IA')
     }
     reportProvider('chat', startedAt, 200, 'ok')
-    return res.status(200).json(data)
+    return res.status(200).json({ choices: data.choices.slice(0, 1).map((choice) => ({
+      finish_reason: choice?.finish_reason,
+      message: { content: choice?.message?.content }
+    })) })
   } catch (e) {
     if (e?.name === 'AbortError') {
       reportProvider('chat', startedAt, 504, 'provider_timeout')

@@ -61,9 +61,8 @@ function parseReview(text) {
 
 function fetchAI(topic, signal) {
   return askAI([
-    { role: 'system', content: 'Você é um tutor de estudos. Explique em português do Brasil com um resumo inicial, tópicos curtos e um exemplo. Até 200 palavras. Use Markdown simples e fórmulas entre $...$ ou $$...$$. Se houver dúvida factual ou dados ausentes, seja transparente. Confira as contas.' },
     { role: 'user', content: `Explique o assunto: ${topic}` }
-  ], { max_tokens: 800, signal })
+  ], { task: 'topic', max_tokens: 800, signal })
 }
 
 async function fetchVideos(topic, signal) {
@@ -116,18 +115,10 @@ export default function Explore() {
     setSummary(null)
     setSummaryError('')
     try {
-      const instructions = {
-        resumo: 'Gere um resumo de revisão de 1 página, em tópicos curtos, com conceitos, fórmulas e pontos-chave. Use markdown simples.',
-        mapa: 'Descreva um mapa mental em lista Markdown com assunto central, ramos e sub-ramos. Use listas aninhadas para mostrar as conexões mais importantes para o ENEM.',
-        formulas: 'Gere uma folha de fórmulas e relações essenciais. Explique o significado de cada variável e quando usar cada fórmula. Se não houver fórmulas, apresente regras-chave.',
-        revisao: 'Gere 5 perguntas curtas sobre o assunto, com respostas separadas. Responda somente com um array JSON de objetos {"question":"pergunta sem resposta","answer":"resposta curta"} sem bloco de código.'
-      }
-      const instruction = instructions[kind] || instructions.resumo
       const messages = [
-        { role: 'system', content: `Você é um tutor em português do Brasil. ${instruction} Use Markdown simples, sem entidades HTML. Coloque fórmulas entre $...$ ou $$...$$, confira as contas e não use comandos LaTeX fora das fórmulas.` },
         { role: 'user', content: `Assunto: ${t}` }
       ]
-      const text = await askAI(messages, { temperature: 0.5, max_tokens: 1200, signal: request.signal, format: kind === 'revisao' ? 'json' : undefined })
+      const text = await askAI(messages, { task: 'material', kind, temperature: 0.5, max_tokens: 1200, signal: request.signal, format: kind === 'revisao' ? 'json' : undefined })
       if (request.signal.aborted) return
       const cards = kind === 'revisao' ? parseReview(text) : null
       setSummary({ kind, text, topic: t, cards })

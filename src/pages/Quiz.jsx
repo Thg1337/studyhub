@@ -145,9 +145,8 @@ export default function Quiz({ onOpenChat }) {
     setExplanations((previous) => ({ ...previous, [item.id]: { pending: true } }))
     try {
       const text = await askAI([
-        { role: 'system', content: 'Você é tutor do ENEM. Resolva a questão antes de explicar o raciocínio e comentar a escolha do aluno. Se o gabarito parecer inconsistente ou faltarem dados, informe a limitação. Você recebe apenas texto. Se uma figura for necessária, peça ao aluno que a descreva. Use passos curtos e confira as contas. Coloque fórmulas entre $...$ ou $$...$$.' },
         { role: 'user', content: buildQuestionContext(item, selected, { reveal: true }) }
-      ], { max_tokens: 800, temperature: 0.3, signal: request.signal })
+      ], { task: 'question', max_tokens: 800, temperature: 0.3, signal: request.signal })
       if (explanationRequests.current.get(item.id) === request) {
         setExplanations((previous) => ({ ...previous, [item.id]: { text } }))
       }
@@ -246,9 +245,8 @@ export default function Quiz({ onOpenChat }) {
         setLoadingMsg('Identificando a matéria do assunto…')
         try {
           const classification = await askAI([
-            { role: 'system', content: 'Classifique o assunto informado em uma única matéria do ENEM: Matemática, Física, Química, Biologia, História, Geografia, Filosofia, Sociologia ou Português. Responda somente JSON no formato {"subject":"História"}.' },
             { role: 'user', content: t }
-          ], { temperature: 0, max_tokens: 60, format: 'json', signal: request.signal })
+          ], { task: 'classify', temperature: 0, max_tokens: 60, format: 'json', signal: request.signal })
           identifiedSubject = normalizeStudySubject(JSON.parse(classification).subject)
         } catch {
           // A classificação é auxiliar; as questões verificadas continuam disponíveis.

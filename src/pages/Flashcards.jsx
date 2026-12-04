@@ -78,9 +78,8 @@ export default function Flashcards() {
     setNotice('')
     try {
       const text = await askAI([
-        { role: 'system', content: `Crie exatamente ${generationCount} flashcards de revisão para o ENEM. Responda APENAS com JSON: [{"front":"pergunta","back":"resposta curta"}]. Sem markdown.` },
         { role: 'user', content: `Assunto: ${topic.trim()}` }
-      ], { max_tokens: 1000, format: 'json', signal: controller.signal })
+      ], { task: 'flashcards', count: generationCount, max_tokens: 1000, format: 'json', signal: controller.signal })
       const parsed = JSON.parse(text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, ''))
       if (!Array.isArray(parsed)) throw new Error('A resposta recebida tem um formato inválido.')
       const existing = readFlashcards()

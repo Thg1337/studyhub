@@ -208,9 +208,8 @@ export default function Simulados({ onOpenChat }) {
     setExplaining((previous) => ({ ...previous, [item.id]: true }))
     try {
       const text = await askAI([
-        { role: 'system', content: 'Você é um tutor do ENEM. Explique o raciocínio e o gabarito. Quando faltar uma imagem ou dado, diga o que não pode verificar. Use passos curtos em português.' },
         { role: 'user', content: buildQuestionContext(item, answers[item.id], { reveal: true }) }
-      ], { max_tokens: 800 })
+      ], { task: 'exam', max_tokens: 800 })
       setExplanations((previous) => ({ ...previous, [item.id]: text }))
     } catch (error) {
       setExplanations((previous) => ({ ...previous, [item.id]: error.message }))
