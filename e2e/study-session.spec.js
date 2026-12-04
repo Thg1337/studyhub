@@ -113,7 +113,7 @@ test('Explorar inicia sugestões, espera o clique no vídeo e oculta respostas d
   await page.getByRole('button', { name: 'Função quadrática' }).click()
   await expect(page.getByRole('group', { name: 'Tipo de material de estudo' })).toBeVisible()
   await expect(page.getByText('Explicação de teste')).toBeVisible()
-  await expect(page.getByLabel('Assunto para explorar')).toHaveValue('Função quadrática')
+  await expect(page.getByLabel('O que você quer estudar?')).toHaveValue('Função quadrática')
   const video = page.getByRole('button', { name: /Aula de teste/ })
   await expect(video).toBeVisible()
   await expect(page.locator('iframe')).toHaveCount(0)

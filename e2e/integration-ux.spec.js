@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 async function openTutor(page) {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Tutor IA', exact: true }).click()
+  await page.getByRole('button', { name: 'Tirar dúvida', exact: true }).click()
   return page.getByRole('dialog', { name: 'Tutor IA' })
 }
 
@@ -73,7 +73,7 @@ test('foca o assunto e anuncia os resultados de Explorar sem recriar a região',
   await page.getByRole('button', { name: 'Fotossíntese' }).click()
   await expect(page.getByRole('heading', { name: 'Fotossíntese', exact: true })).toBeFocused()
   await expect(announcement).toHaveText('Buscando explicação sobre Fotossíntese.')
-  const explanation = page.getByRole('heading', { name: 'Explicação da IA' })
+  const explanation = page.getByRole('heading', { name: 'Entenda o assunto' })
   await expect(explanation).toBeInViewport()
   const material = page.getByRole('heading', { name: 'Material de estudo' })
   expect((await explanation.boundingBox()).y).toBeLessThan((await material.boundingBox()).y)
