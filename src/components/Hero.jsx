@@ -100,7 +100,7 @@ export default function Hero() {
           </div>
 
           <p className="reveal mt-8 border-t border-line pt-5 text-sm text-muted" style={{ '--reveal-delay': '350ms' }}>
-            Gratuito, sem cadastro. Seu progresso fica salvo neste navegador.
+            Prática gratuita, sem cadastro. Seu progresso fica salvo neste navegador.
           </p>
         </div>
 

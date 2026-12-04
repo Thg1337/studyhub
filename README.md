@@ -41,10 +41,10 @@ O StudyHub reúne prática, correção comentada e acompanhamento do progresso p
 git clone https://github.com/Thg1337/studyhub.git
 cd studyhub
 npm install
-npm run dev
+npm run dev:local
 ```
 
-Abra a URL indicada pelo Vite no terminal. O comando `npm run dev` inicia o frontend; as rotas em `api/` precisam de um ambiente com suporte a funções de API.
+Abra http://127.0.0.1:5173. O comando `npm run dev:local` roda a interface e as rotas de API em loopback. A prática e os simulados funcionam sem cadastro. As integrações dependem das variáveis configuradas em `.env.local`, conforme [o guia de ambiente](./docs/APIS_E_AMBIENTE.md).
 
 | Variável do servidor | Finalidade |
 | --- | --- |
