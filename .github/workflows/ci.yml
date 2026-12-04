@@ -21,8 +21,10 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm test
       - run: npm run build
       - run: npm ci --prefix e2e
+      - run: npm audit --prefix e2e --audit-level=high
       - run: npm exec --prefix e2e -- playwright install --with-deps chromium firefox
       - run: npm --prefix e2e test
