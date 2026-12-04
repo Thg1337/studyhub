@@ -42,6 +42,16 @@ const staticPages = {
     description: 'Acesse sua conta e gerencie sua assinatura do StudyHub.',
     file: 'conta.html',
     noindex: true
+  },
+  '/privacidade': {
+    title: 'Política de Privacidade | StudyHub',
+    description: 'Entenda como o StudyHub usa seus dados e como apagá-los.',
+    file: 'privacidade.html'
+  },
+  '/termos': {
+    title: 'Termos de Uso | StudyHub',
+    description: 'Leia os termos de uso da plataforma StudyHub.',
+    file: 'termos.html'
   }
 }
 

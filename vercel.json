@@ -19,6 +19,8 @@
     { "src": "^/favoritas/?$", "caseSensitive": false, "dest": "/favoritas.html" },
     { "src": "^/progresso/?$", "caseSensitive": false, "dest": "/progresso.html" },
     { "src": "^/conta/?$", "caseSensitive": false, "dest": "/conta.html" },
+    { "src": "^/privacidade/?$", "caseSensitive": false, "dest": "/privacidade.html" },
+    { "src": "^/termos/?$", "caseSensitive": false, "dest": "/termos.html" },
     { "src": "^/quiz/matem(?:á|%c3%a1|%c3%81)tica/?$", "caseSensitive": false, "dest": "/quiz/matematica.html" },
     { "src": "^/quiz/f(?:í|%c3%ad|%c3%8d)sica/?$", "caseSensitive": false, "dest": "/quiz/fisica.html" },
     { "src": "^/quiz/qu(?:í|%c3%ad|%c3%8d)mica/?$", "caseSensitive": false, "dest": "/quiz/quimica.html" },

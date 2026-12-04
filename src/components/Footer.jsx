@@ -57,6 +57,10 @@ export default function Footer() {
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-6 text-xs text-faint">
         <p>© 2026 StudyHub</p>
         <p>Seu progresso fica neste navegador. Exporte uma cópia para guardar seus estudos.</p>
+        <nav aria-label="Documentos do StudyHub" className="flex flex-wrap gap-x-3 gap-y-2">
+          <Link to="/privacidade" className="underline">Privacidade</Link>
+          <Link to="/termos" className="underline">Termos de uso</Link>
+        </nav>
       </div>
     </footer>
   )
