@@ -76,6 +76,33 @@ test('sem sessão o chat não consulta a Groq', async (t) => {
   assert.equal(fetch.mock.callCount(), 0)
 })
 
+test('consulta o limite de plano confirmado pelo servidor antes da Groq', async (t) => {
+  withEnv(t, {
+    GROQ_API_KEY: 'test-key', APP_ORIGIN: headers.origin,
+    CHAT_IP_REQUEST_LIMIT: '20', CHAT_USER_REQUEST_LIMIT: '8',
+    CHAT_FREE_DAILY_REQUEST_LIMIT: '15', CHAT_PLUS_DAILY_REQUEST_LIMIT: '100',
+    UPSTASH_REDIS_REST_URL: 'https://test.upstash.io', UPSTASH_REDIS_REST_TOKEN: 'test-token'
+  })
+  const seen = []
+  t.mock.method(globalThis, 'fetch', async (url, { body }) => {
+    assert.equal(url, 'https://test.upstash.io')
+    const [, , , key, limit] = JSON.parse(body)
+    seen.push(limit)
+    assert.doesNotMatch(key, /127\.0\.0\.1/)
+    return Response.json({ result: seen.length < 3 ? 1 : 0 })
+  })
+  const premiumChat = createChatHandler({
+    authenticate: async () => ({ id: 'test-user' }),
+    readPlan: async () => 'premium'
+  })
+  const res = response()
+  await premiumChat({ headers: { ...headers, 'content-type': 'application/json' }, method: 'POST',
+    socket: { remoteAddress: '127.0.0.1' }, body: { task: 'tutor', messages: [{ role: 'user', content: 'Pergunta' }] } }, res)
+  assert.deepEqual(seen, [20, 8, 100])
+  assert.equal(res.code, 429)
+  assert.equal(res.body.code, 'chat_daily_limit')
+})
+
 test('reutiliza chamadas de vídeos simultâneas e guarda a resposta', async (t) => {
   withEnv(t, { YOUTUBE_API_KEY: 'test-key', YOUTUBE_DAILY_REQUEST_LIMIT: undefined })
   const payload = { items: [{ id: { videoId: 'fixture' } }] }
