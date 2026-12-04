@@ -940,7 +940,7 @@ export default function Simulados({ onOpenChat }) {
                       <p>Sua resposta: {answers[item.id] !== undefined ? String.fromCharCode(65 + answers[item.id]) : 'em branco'} · Gabarito: <strong>{String.fromCharCode(65 + item.correctIndex)}</strong></p>
                       {item.explain && <ExamExplanation text={item.explain} />}
                       <p className="text-muted"><QuestionSource question={{ ...item, source: 'simulado', sourceUrl: item.sourceUrl || officialExamUrl(item.year) }} />
-                        {item.adapted && <> · <a href={item.answerKeyUrl || recentExamFiles(item.year, 2).answers} target="_blank" rel="noreferrer" className="underline">Gabarito oficial</a></>}
+                        {item.adapted && <> · <a href={recentExamFiles(item.year, 2).answers} target="_blank" rel="noreferrer" className="underline">Gabarito oficial</a></>}
                       </p>
                       <QuestionImageNotice question={item} />
                       <div className="flex flex-wrap gap-2">
