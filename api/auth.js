@@ -84,6 +84,10 @@ function verifyCode(email, code) {
   return supabaseAuth('/verify', { method: 'POST', data: { email, token: code, type: 'email' } })
 }
 
+function requestPasswordSession(email, password) {
+  return supabaseAuth('/token?grant_type=password', { method: 'POST', data: { email, password } })
+}
+
 async function accountView(user) {
   if (!user) return null
   const [plan, customer] = await Promise.all([
@@ -110,15 +114,38 @@ async function finishSignIn(res, data, email) {
   return res.status(200).json({ user })
 }
 
-export default async function handler(req, res) {
+async function createLocalAccount(res, email, password) {
+  const created = await supabaseAuth('/admin/users', {
+    method: 'POST', admin: true, data: { email, password, email_confirm: true }
+  })
+  if (isRateLimited(created.status)) return rateLimited(res)
+  if (!created.ok) {
+    if (created.status >= 500) return unavailable(res)
+    const details = await created.json().catch(() => null)
+    const code = created.headers.get('x-sb-error-code') || details?.error_code || details?.code
+    if (['email_exists', 'user_already_exists'].includes(code)) {
+      return res.status(409).json({ error: 'Este e-mail já está cadastrado. Entre com a sua senha ou use outro e-mail para testar.' })
+    }
+    if ([401, 403].includes(created.status)) return unavailable(res)
+    return res.status(400).json({ error: 'Não foi possível criar a conta. Confira o e-mail e escolha uma senha forte.' })
+  }
+
+  const signedIn = await requestPasswordSession(email, password).catch(() => null)
+  if (!signedIn?.ok) return res.status(200).json({ created: true })
+  return await finishSignIn(res, await signedIn.json(), email)
+}
+
+export default async function handler(req, res, { localSignupWithoutEmail = false } = {}) {
   res.setHeader('Cache-Control', 'no-store')
   if (!['GET', 'POST'].includes(req.method)) return res.status(405).json({ error: 'Método não permitido.' })
+  const skipEmail = localSignupWithoutEmail === true && process.env.NODE_ENV === 'development' &&
+    process.env.VERCEL !== '1' && Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY)
 
   try {
     if (req.method === 'GET') {
       if (!authEnabled()) return res.status(200).json({ available: false, user: null })
       const user = await getAuthenticatedUser(req)
-      return res.status(200).json({ available: true, user: await accountView(user) })
+      return res.status(200).json({ available: true, user: await accountView(user), ...(skipEmail && { signupNeedsCode: false }) })
     }
 
     if (!authEnabled()) return unavailable(res)
@@ -146,6 +173,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ summary: await getLoginSummary() })
     }
     if (action === 'send') return await sendCode(res, email)
+    if (action === 'signup' && skipEmail) return await createLocalAccount(res, email, password)
     if (action === 'signup' || action === 'resend-signup') {
       const signup = action === 'signup'
       const upstream = await supabaseAuth(signup ? '/signup' : '/resend', {
@@ -158,7 +186,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ sent: true })
     }
     if (action === 'password-login') {
-      const upstream = await supabaseAuth('/token?grant_type=password', { method: 'POST', data: { email, password } })
+      const upstream = await requestPasswordSession(email, password)
       if (isRateLimited(upstream.status)) return rateLimited(res)
       if ([400, 401, 403, 422].includes(upstream.status)) {
         return res.status(401).json({ error: 'Confira o e-mail e a senha. Se ainda não confirmou o endereço, entre com um código.' })

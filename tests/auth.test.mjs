@@ -10,7 +10,7 @@ const request = { headers: { cookie } }
 
 function configureAuth(t) {
   const env = { APP_ORIGIN: origin, SUPABASE_URL: 'https://auth.studyhub.test', SUPABASE_ANON_KEY: 'fixture-key',
-    SUPABASE_SERVICE_ROLE_KEY: undefined, LOGIN_MONITOR_ADMIN_IDS: undefined, AUTH_IP_REQUEST_LIMIT: undefined, NODE_ENV: 'test' }
+    SUPABASE_SERVICE_ROLE_KEY: undefined, LOGIN_MONITOR_ADMIN_IDS: undefined, AUTH_IP_REQUEST_LIMIT: undefined, VERCEL: undefined, NODE_ENV: 'test' }
   for (const [key, value] of Object.entries(env)) {
     const previous = process.env[key]
     if (value === undefined) delete process.env[key]
@@ -118,6 +118,58 @@ test('o cadastro encaminha a senha ao Supabase e aguarda confirmação de e-mail
   assert.equal(res.code, 200)
   assert.deepEqual(res.body, { sent: true })
   assert.equal(res.headers.get('Set-Cookie'), null)
+})
+
+test('somente a prévia de desenvolvimento pode criar uma conta sem código', async (t) => {
+  configureAuth(t)
+  process.env.NODE_ENV = 'development'
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'fixture-local-admin'
+  const input = { ...authPost, body: { action: 'signup', email: accountEmail, password: 'senha local de teste' } }
+  const calls = []
+  let duplicate = false
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const { pathname } = new URL(url)
+    if (pathname.startsWith('/rest/')) return Response.json([])
+    calls.push(pathname)
+    if (pathname === '/auth/v1/admin/users') {
+      assert.equal(options.headers.apikey, process.env.SUPABASE_SERVICE_ROLE_KEY)
+      assert.deepEqual(JSON.parse(options.body), { email: accountEmail, password: input.body.password, email_confirm: true })
+      return duplicate ? Response.json({ error_code: 'email_exists' }, { status: 422 }) : Response.json({ id: adminId })
+    }
+    if (pathname === '/auth/v1/signup') {
+      assert.deepEqual(JSON.parse(options.body), { email: accountEmail, password: input.body.password })
+      return Response.json({ id: adminId })
+    }
+    assert.equal(pathname, '/auth/v1/token')
+    return Response.json({ access_token: token, expires_in: 3600,
+      user: { id: adminId, email: accountEmail, email_confirmed_at: '2026-01-01' } })
+  })
+  const config = { localSignupWithoutEmail: true }
+  const created = makeResponse()
+  await auth(input, created, config)
+  assert.equal(created.code, 200)
+  assert.equal(created.body.user.email, accountEmail)
+  assert.ok(created.headers.get('Set-Cookie')?.startsWith(`${cookie};`))
+  assert.deepEqual(calls.splice(0), ['/auth/v1/admin/users', '/auth/v1/token'])
+
+  duplicate = true
+  const conflict = makeResponse()
+  await auth(input, conflict, config)
+  assert.equal(conflict.code, 409)
+  assert.equal(conflict.headers.get('Set-Cookie'), null)
+  assert.deepEqual(calls.splice(0), ['/auth/v1/admin/users'])
+
+  const publicSignup = makeResponse()
+  await auth({ ...input, headers: { ...input.headers, 'x-local-signup-without-email': '1' } }, publicSignup)
+  assert.deepEqual(publicSignup.body, { sent: true })
+  assert.equal(publicSignup.headers.get('Set-Cookie'), null)
+  assert.deepEqual(calls.splice(0), ['/auth/v1/signup'])
+
+  process.env.VERCEL = '1'
+  const hostedSignup = makeResponse()
+  await auth(input, hostedSignup, config)
+  assert.deepEqual(hostedSignup.body, { sent: true })
+  assert.deepEqual(calls, ['/auth/v1/signup'])
 })
 
 test('distingue cota de e-mails, intervalo de reenvio e limite de requisições no cadastro', async (t) => {

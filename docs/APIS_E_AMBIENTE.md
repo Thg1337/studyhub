@@ -25,6 +25,8 @@ Use Node.js 24 e execute `npm run dev:local`. A prévia em `http://127.0.0.1:517
 4. Abra **Entrar → Criar conta**, preencha e-mail e senha e confirme o código recebido. Saia da conta e teste a entrada com a senha. O acesso por código continua disponível para contas existentes. Teste o clique para assinar, o envio repetido de eventos, o acesso após confirmação da assinatura, o cancelamento e a exclusão da conta. Use somente dados e cartões de teste fornecidos pela Stripe.
 5. As exclusões removem a conta e os vínculos locais de cobrança. Uma assinatura ativa ou checkout pendente precisa ser encerrado primeiro. Dados de estudo no navegador podem ser apagados em **Privacidade**.
 
+Para testar o cadastro sem consumir a cota de e-mails, use um projeto Supabase de teste e defina `STUDYHUB_LOCAL_SIGNUP_WITHOUT_EMAIL=1` no `.env.local`. Reinicie a prévia. As contas são gravadas no Supabase de teste. Remova a variável ou mude para `0` e reinicie para voltar a pedir código nos próximos cadastros.
+
 ## Monitor de logins
 
 1. Configure o Supabase de teste conforme a seção acima. A Stripe não é necessária para testar o login ou o monitor.

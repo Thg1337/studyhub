@@ -48,6 +48,7 @@ function SignIn({ account }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const signupNeedsCode = session?.signupNeedsCode !== false
   const existingCode = mode === 'signup-code'
   const creating = mode === 'signup' || existingCode
   const confirming = Boolean(sentTo) || existingCode
@@ -78,6 +79,9 @@ function SignIn({ account }) {
       if (data.user) {
         setPassword('')
         updateUser(data.user)
+      } else if (data.created) {
+        switchMode('password')
+        setNotice('Conta criada. Entre com seu e-mail e senha.')
       } else if (data.sent) {
         setPassword('')
         setCode('')
@@ -122,7 +126,7 @@ function SignIn({ account }) {
             <p className="mt-2 break-words text-sm leading-relaxed text-muted">
               {sentTo ? <>Confira a caixa de entrada de <strong className="text-fg">{sentTo}</strong> e digite o código. Se não chegar, confira a pasta de spam.</>
                 : existingCode ? 'Digite seu e-mail e o código que você já recebeu.'
-                  : creating ? 'Use seu e-mail e crie uma senha. Depois, confirme o endereço com o código que enviaremos.'
+                  : creating ? (signupNeedsCode ? 'Use seu e-mail e crie uma senha. Depois, confirme o endereço com o código que enviaremos.' : 'Use seu e-mail e crie uma senha para acessar sua conta.')
                     : withCode ? 'Receba um código por e-mail para acessar uma conta existente.'
                       : 'Acesse sua conta com e-mail e senha.'}
             </p>
@@ -152,7 +156,7 @@ function SignIn({ account }) {
                 <button type="button" disabled={disabled} className="account-text-link" onClick={() => submit(creating ? 'resend-signup' : 'send')}>Reenviar código</button>
                 <button type="button" disabled={busy} className="account-text-link" onClick={() => switchMode(mode)}>Trocar e-mail</button>
               </div>
-            ) : creating ? (
+            ) : creating ? signupNeedsCode && (
               <button type="button" disabled={busy} className="account-text-link justify-self-start text-sm"
                 onClick={() => switchMode(existingCode ? 'signup' : 'signup-code')}>
                 {existingCode ? 'Voltar ao cadastro' : 'Já tenho um código de confirmação'}

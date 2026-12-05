@@ -61,6 +61,11 @@ export function localApi() {
               return res.status(tooLarge ? 413 : 400).json({ error: 'Corpo inválido ou acima do limite' })
             }
           }
+          if (route === 'auth') {
+            return await api.default(req, res, {
+              localSignupWithoutEmail: process.env.STUDYHUB_LOCAL_SIGNUP_WITHOUT_EMAIL === '1'
+            })
+          }
           await api.default(req, res)
         } catch {
           if (!res.headersSent) res.status(503).json({ error: 'Serviço temporariamente indisponível' })

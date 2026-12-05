@@ -113,3 +113,31 @@ test('aproveita o código recebido quando o Supabase bloqueia novos envios', asy
   await expect(page.getByRole('heading', { name: 'Minha conta' })).toBeVisible()
   expect(actions).toEqual(['signup', 'verify'])
 })
+
+test('a prévia local cria conta sem código e mantém esse modo depois de sair', async ({ page }) => {
+  const email = 'aluno@example.test'
+  let user = null
+  await page.route('**/api/auth', async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { available: true, user, signupNeedsCode: false } })
+    const body = route.request().postDataJSON()
+    if (body.action === 'logout') {
+      user = null
+      return route.fulfill({ json: { signedOut: true } })
+    }
+    expect(body).toEqual({ action: 'signup', email, password: 'senha local de teste' })
+    user = { email, plan: 'free' }
+    return route.fulfill({ json: { user } })
+  })
+  await page.goto('/login')
+  const signup = page.getByRole('button', { name: 'Criar conta', exact: true })
+  await signup.click()
+  await expect(page.getByText('Use seu e-mail e crie uma senha para acessar sua conta.')).toBeVisible()
+  await page.getByLabel('E-mail', { exact: true }).fill(email)
+  await page.getByLabel('Crie uma senha').fill('senha local de teste')
+  await signup.last().click()
+  await expect(page.getByRole('heading', { name: 'Minha conta' })).toBeVisible()
+  await page.getByRole('button', { name: 'Sair', exact: true }).click()
+  await signup.click()
+  await expect(page.getByText('Use seu e-mail e crie uma senha para acessar sua conta.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Já tenho um código de confirmação' })).toHaveCount(0)
+})

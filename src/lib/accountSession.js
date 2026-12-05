@@ -43,7 +43,7 @@ export function useAccountSession(onAccountPage) {
 
   const updateUser = useCallback((user) => {
     pending.current?.abort()
-    setSession({ available: true, user })
+    setSession((current) => ({ ...current, available: true, user }))
     setLoadFailed(false)
   }, [])
 
