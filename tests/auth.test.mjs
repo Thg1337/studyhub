@@ -120,6 +120,31 @@ test('o cadastro encaminha a senha ao Supabase e aguarda confirmação de e-mail
   assert.equal(res.headers.get('Set-Cookie'), null)
 })
 
+test('distingue cota de e-mails, intervalo de reenvio e limite de requisições no cadastro', async (t) => {
+  configureAuth(t)
+  let error
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    assert.ok(url.endsWith('/auth/v1/signup') || url.endsWith('/auth/v1/resend'))
+    return Response.json(error, { status: 429 })
+  })
+  const signup = { action: 'signup', email: accountEmail, password: 'senha de teste 2026' }
+  const resend = { action: 'resend-signup', email: accountEmail }
+  const cases = [
+    [signup, { error_code: 'over_email_send_rate_limit', msg: 'email rate limit exceeded' }, /serviço de e-mail atingiu o limite/],
+    [resend, { code: 'over_email_send_rate_limit', message: 'For security purposes, you can only request this after 30 seconds.' }, /Aguarde antes de pedir outro código/],
+    [signup, { error_code: 'over_request_rate_limit', msg: 'rate limit exceeded' }, /Muitas tentativas/]
+  ]
+  for (const [body, providerError, message] of cases) {
+    error = providerError
+    const res = makeResponse()
+    res.json = (body) => { res.body = body }
+    await auth({ ...authPost, body }, res)
+    assert.equal(res.code, 429)
+    assert.match(res.body.error, message)
+    assert.equal(res.headers.get('Set-Cookie'), null)
+  }
+})
+
 test('o login com senha só cria sessão para um endereço confirmado', async (t) => {
   configureAuth(t)
   let confirmed = false

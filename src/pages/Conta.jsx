@@ -48,7 +48,9 @@ function SignIn({ account }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const creating = mode === 'signup'
+  const existingCode = mode === 'signup-code'
+  const creating = mode === 'signup' || existingCode
+  const confirming = Boolean(sentTo) || existingCode
   const withCode = mode === 'code'
 
   function switchMode(next) {
@@ -91,8 +93,8 @@ function SignIn({ account }) {
 
   if (session?.user) return <Navigate to="/conta" replace />
 
-  const submitAction = sentTo ? 'verify' : creating ? 'signup' : withCode ? 'send' : 'password-login'
-  const submitLabel = sentTo ? 'Confirmar código' : creating ? 'Criar conta' : withCode ? 'Enviar código' : 'Entrar'
+  const submitAction = confirming ? 'verify' : creating ? 'signup' : withCode ? 'send' : 'password-login'
+  const submitLabel = confirming ? 'Confirmar código' : creating ? 'Criar conta' : withCode ? 'Enviar código' : 'Entrar'
   const disabled = busy || !session?.available
 
   return (
@@ -115,19 +117,20 @@ function SignIn({ account }) {
           </div>
           <div>
             <h1 id="account-gate-title" className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-              {sentTo ? 'Confirme seu e-mail' : creating ? 'Crie sua conta' : 'Entrar no StudyHub'}
+              {confirming ? 'Confirme seu e-mail' : creating ? 'Crie sua conta' : 'Entrar no StudyHub'}
             </h1>
             <p className="mt-2 break-words text-sm leading-relaxed text-muted">
               {sentTo ? <>Confira a caixa de entrada de <strong className="text-fg">{sentTo}</strong> e digite o código. Se não chegar, confira a pasta de spam.</>
-                : creating ? 'Use seu e-mail e crie uma senha. Depois, confirme o endereço com o código que enviaremos.'
-                  : withCode ? 'Receba um código por e-mail para acessar uma conta existente.'
-                    : 'Acesse sua conta com e-mail e senha.'}
+                : existingCode ? 'Digite seu e-mail e o código que você já recebeu.'
+                  : creating ? 'Use seu e-mail e crie uma senha. Depois, confirme o endereço com o código que enviaremos.'
+                    : withCode ? 'Receba um código por e-mail para acessar uma conta existente.'
+                      : 'Acesse sua conta com e-mail e senha.'}
             </p>
           </div>
           {!session && !loadFailed && <p role="status" className="text-sm text-muted">Verificando sua sessão…</p>}
           {(loadFailed || session?.available === false) && <p role="status" className="account-feedback">O acesso à conta está temporariamente indisponível.</p>}
           <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void submit(submitAction) }}>
-            {sentTo ? <CodeField value={code} onChange={setCode} /> : <>
+            {!sentTo && (
               <label className="grid gap-2 text-sm font-medium">
                 E-mail
                 <span className="relative">
@@ -136,8 +139,9 @@ function SignIn({ account }) {
                     onChange={(event) => setEmail(event.target.value)} maxLength={254} className={`${inputClass} !pl-11`} placeholder="voce@exemplo.com" />
                 </span>
               </label>
-              {!withCode && <PasswordField key={mode} value={password} onChange={setPassword} creating={creating} disabled={disabled} />}
-            </>}
+            )}
+            {confirming && <CodeField value={code} onChange={setCode} />}
+            {!confirming && !withCode && <PasswordField key={mode} value={password} onChange={setPassword} creating={creating} disabled={disabled} />}
             {error && <p role="alert" className="account-feedback">{error}</p>}
             {notice && <p role="status" className="text-sm text-muted">{notice}</p>}
             <button disabled={disabled} className="btn btn-primary w-full disabled:opacity-60" type="submit">
@@ -148,14 +152,19 @@ function SignIn({ account }) {
                 <button type="button" disabled={disabled} className="account-text-link" onClick={() => submit(creating ? 'resend-signup' : 'send')}>Reenviar código</button>
                 <button type="button" disabled={busy} className="account-text-link" onClick={() => switchMode(mode)}>Trocar e-mail</button>
               </div>
-            ) : !creating && (
+            ) : creating ? (
+              <button type="button" disabled={busy} className="account-text-link justify-self-start text-sm"
+                onClick={() => switchMode(existingCode ? 'signup' : 'signup-code')}>
+                {existingCode ? 'Voltar ao cadastro' : 'Já tenho um código de confirmação'}
+              </button>
+            ) : (
               <button type="button" disabled={busy} className="account-text-link justify-self-start text-sm"
                 onClick={() => switchMode(withCode ? 'password' : 'code')}>
                 {withCode ? 'Voltar para entrada com senha' : 'Entrar com código por e-mail'}
               </button>
             )}
           </form>
-          {creating && !sentTo && <p className="text-xs leading-relaxed text-muted">Ao criar uma conta, você concorda com os <Link to="/termos" className="account-text-link">Termos de Uso</Link>. Veja a <Link to="/privacidade" className="account-text-link">Política de Privacidade</Link>.</p>}
+          {creating && !confirming && <p className="text-xs leading-relaxed text-muted">Ao criar uma conta, você concorda com os <Link to="/termos" className="account-text-link">Termos de Uso</Link>. Veja a <Link to="/privacidade" className="account-text-link">Política de Privacidade</Link>.</p>}
         </section>
       </div>
     </main>

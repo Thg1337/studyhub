@@ -44,17 +44,39 @@ function isRateLimited(status) {
 }
 
 function rateLimited(res) {
-  return res.status(429).json({ error: 'Muitas tentativas. Aguarde pelo menos um minuto e tente novamente.' })
+  return res.status(429).json({ error: 'Muitas tentativas. Aguarde um pouco e tente novamente.' })
+}
+
+async function emailSendFailure(res, upstream, signupRequest = false) {
+  const details = await upstream.json().catch(() => null)
+  const code = upstream.headers.get('x-sb-error-code') || details?.error_code || details?.code
+  if (isRateLimited(upstream.status)) {
+    if (code !== 'over_email_send_rate_limit') return rateLimited(res)
+    const message = details?.message || details?.msg
+    const projectLimit = typeof message === 'string' && message.trim().toLowerCase() === 'email rate limit exceeded'
+    const error = projectLimit
+      ? 'O serviço de e-mail atingiu o limite de envios. Use o código que já recebeu ou tente mais tarde.'
+      : 'Aguarde antes de pedir outro código. Se já recebeu um, você pode usá-lo agora.'
+    return res.status(429).json({ error })
+  }
+  if (code === 'email_address_not_authorized') {
+    return res.status(403).json({ error: 'O envio de códigos para este endereço está indisponível neste ambiente.' })
+  }
+  const hiddenErrors = signupRequest ? ['user_already_exists', 'email_exists'] : ['otp_disabled', 'user_not_found']
+  if (hiddenErrors.includes(code)) {
+    return res.status(200).json({ sent: true })
+  }
+  if (!signupRequest) return unavailable(res)
+  if (code === 'weak_password') {
+    return res.status(400).json({ error: 'Escolha uma senha mais forte. Prefira uma frase longa e difícil de adivinhar.' })
+  }
+  return res.status(400).json({ error: 'Não foi possível iniciar o cadastro. Confira os dados ou tente entrar com sua conta.' })
 }
 
 async function sendCode(res, email) {
   const upstream = await supabaseAuth('/otp', { method: 'POST', data: { email, create_user: false } })
-  if (isRateLimited(upstream.status)) return rateLimited(res)
   if (upstream.status >= 500) return unavailable(res)
-  if (!upstream.ok) {
-    const details = await upstream.json().catch(() => null)
-    if (!['otp_disabled', 'user_not_found'].includes(details?.error_code)) return unavailable(res)
-  }
+  if (!upstream.ok) return await emailSendFailure(res, upstream)
   return res.status(200).json({ sent: true })
 }
 
@@ -129,15 +151,9 @@ export default async function handler(req, res) {
       const upstream = await supabaseAuth(signup ? '/signup' : '/resend', {
         method: 'POST', data: signup ? { email, password } : { email, type: 'signup' }
       })
-      if (isRateLimited(upstream.status)) return rateLimited(res)
       if (!upstream.ok) {
         if (upstream.status >= 500) return unavailable(res)
-        const details = await upstream.json().catch(() => null)
-        if (details?.error_code === 'weak_password') {
-          return res.status(400).json({ error: 'Escolha uma senha mais forte. Prefira uma frase longa e difícil de adivinhar.' })
-        }
-        if (['user_already_exists', 'email_exists'].includes(details?.error_code)) return res.status(200).json({ sent: true })
-        return res.status(400).json({ error: 'Não foi possível iniciar o cadastro. Confira os dados ou tente entrar com sua conta.' })
+        return await emailSendFailure(res, upstream, true)
       }
       return res.status(200).json({ sent: true })
     }

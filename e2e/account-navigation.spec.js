@@ -83,3 +83,33 @@ test('cadastro pede senha e confirma o e-mail antes de abrir Minha conta', async
   await expect(page.getByRole('heading', { name: 'Plano e assinatura' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Acesso e segurança' })).toBeVisible()
 })
+
+test('aproveita o código recebido quando o Supabase bloqueia novos envios', async ({ page }) => {
+  const email = 'aluno@example.test'
+  const actions = []
+  let user = null
+  await page.route('**/api/auth', async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { available: true, user } })
+    const body = route.request().postDataJSON()
+    actions.push(body.action)
+    if (body.action === 'signup') return route.fulfill({ status: 429, json: { error: 'O serviço de e-mail atingiu o limite de envios.' } })
+    expect(body).toEqual({ action: 'verify', email, code: '123456' })
+    user = { email, plan: 'free' }
+    return route.fulfill({ json: { user } })
+  })
+
+  await page.goto('/login')
+  const signup = page.getByRole('button', { name: 'Criar conta', exact: true })
+  await signup.click()
+  await page.getByLabel('E-mail', { exact: true }).fill(email)
+  await page.getByLabel('Crie uma senha').fill('senha de teste 2026')
+  await signup.last().click()
+  await expect(page.getByRole('alert')).toContainText('limite de envios')
+  await page.getByRole('button', { name: 'Já tenho um código de confirmação' }).click()
+  await expect(page.getByLabel('E-mail', { exact: true })).toHaveValue(email)
+  await expect(page.getByLabel('Crie uma senha')).toHaveCount(0)
+  await page.getByLabel('Código recebido por e-mail').fill('123456')
+  await page.getByRole('button', { name: 'Confirmar código' }).click()
+  await expect(page.getByRole('heading', { name: 'Minha conta' })).toBeVisible()
+  expect(actions).toEqual(['signup', 'verify'])
+})
