@@ -41,6 +41,7 @@ const routeLoaders = {
   '/favoritas': loadFavoritas,
   '/progresso': loadProgresso,
   '/conta': loadConta,
+  '/login': loadConta,
   '/privacidade': loadLegal,
   '/termos': loadLegal
 }
@@ -249,7 +250,8 @@ export default function App() {
                     <Route path="/flashcards" element={<Flashcards />} />
                     <Route path="/favoritas" element={<Favoritas onOpenChat={openChat} />} />
                     <Route path="/progresso" element={<Progresso />} />
-                    <Route path="/conta" element={<Conta />} />
+                    <Route path="/conta" element={<Conta key="account" />} />
+                    <Route path="/login" element={<Conta key="login" loginOnly />} />
                     <Route path="/privacidade" element={<Legal />} />
                     <Route path="/termos" element={<Legal terms />} />
                     <Route path="*" element={<PageNotice />} />

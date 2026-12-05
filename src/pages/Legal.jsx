@@ -48,6 +48,8 @@ export default function Legal({ terms = false }) {
             <p className="mt-2 text-muted">Ao usar a IA, o StudyHub envia a mensagem e o contexto necessário à Groq. O YouTube recebe os assuntos pesquisados e pode usar cookies ao reproduzir vídeos incorporados. Evite escrever nomes, documentos ou outras informações pessoais em mensagens e buscas.</p></section>
           <section><h2 className="font-semibold">Limites de uso e registros</h2>
             <p className="mt-2 text-muted">Contadores temporários ajudam a proteger as funções de acesso e estudo. Eles usam o identificador da conta ou um código derivado do endereço IP. O canal de atendimento, os prazos de retenção e os detalhes dos provedores serão confirmados antes do lançamento.</p></section>
+          <section><h2 className="font-semibold">Registro de acessos</h2>
+            <p className="mt-2 text-muted">Quando o monitor está ativo, o StudyHub guarda o identificador da conta e o horário de cada login confirmado. A administração vê os totais e horários recentes. Os registros são apagados quando a conta é excluída.</p></section>
           <section><h2 className="font-semibold">Apagar dados</h2>
             <p className="mt-2 text-muted">Você pode apagar o progresso deste navegador aqui e solicitar a exclusão da conta em <Link to="/conta" className="text-accent underline">Minha conta</Link>. Cópias exportadas e registros de pagamento seguem o armazenamento em que foram criados.</p>
             {confirming ? (

@@ -11,12 +11,13 @@ const links = [
   { to: practicePath, label: 'Questões' },
   { to: '/simulados', label: 'Simulados' },
   { to: '/explore', label: 'Matérias' },
+  { to: '/login', label: 'Entrar' },
   { to: '/flashcards', label: 'Flashcards' },
   { to: '/favoritas', label: 'Salvas' },
   { to: '/progresso', label: 'Meu progresso' },
   { to: '/conta', label: 'Minha conta' }
 ]
-const mainLinks = links.filter((link) => ['Início', 'Questões', 'Simulados', 'Matérias'].includes(link.label))
+const mainLinks = links.filter((link) => ['Início', 'Questões', 'Simulados', 'Matérias', 'Entrar'].includes(link.label))
 const studyLinks = links.filter((link) => ['Flashcards', 'Salvas', 'Meu progresso', 'Minha conta'].includes(link.label))
 
 function navSection(path) {

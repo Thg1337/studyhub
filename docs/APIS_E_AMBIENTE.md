@@ -14,6 +14,7 @@ Use Node.js 24 e execute `npm run dev:local`. A prévia em `http://127.0.0.1:517
 | `CHAT_IP_REQUEST_LIMIT`, `CHAT_USER_REQUEST_LIMIT`, `YOUTUBE_IP_REQUEST_LIMIT`, `AUTH_IP_REQUEST_LIMIT` | Limites por minuto. Configure todos em produção. |
 | `CHAT_FREE_DAILY_REQUEST_LIMIT`, `CHAT_PLUS_DAILY_REQUEST_LIMIT` | Franquia diária por conta, conforme o plano confirmado no servidor. |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Conta e acesso restrito às operações de cobrança no Supabase. |
+| `LOGIN_MONITOR_ADMIN_IDS` | UUIDs das contas autorizadas a consultar os logins, separados por vírgula. Deixe vazio até aplicar a migração do monitor. |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` | Chave da API, segredo de assinatura do webhook e preço recorrente aprovado no ambiente. |
 
 ## Teste de conta e cobrança
@@ -23,6 +24,17 @@ Use Node.js 24 e execute `npm run dev:local`. A prévia em `http://127.0.0.1:517
 3. Configure o endpoint `/api/stripe-webhook` no ambiente que receberá os eventos. Para testes locais, encaminhe eventos da Stripe de teste para `http://127.0.0.1:5173/api/stripe-webhook` e use o segredo desse encaminhamento. Assine `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.paid` e `invoice.payment_failed`.
 4. Abra **Minha conta**, solicite o código e confira a sessão. Teste o clique para assinar, o envio repetido de eventos, o acesso após confirmação da assinatura, o cancelamento e a exclusão da conta. Use somente dados e cartões de teste fornecidos pela Stripe.
 5. As exclusões removem a conta e os vínculos locais de cobrança. Uma assinatura ativa ou checkout pendente precisa ser encerrado primeiro. Dados de estudo no navegador podem ser apagados em **Privacidade**.
+
+## Monitor de logins
+
+1. Configure o Supabase de teste conforme a seção acima. A Stripe não é necessária para testar o login ou o monitor.
+2. Aplique [a migração do monitor](../supabase/migrations/202612040002_login_activity.sql) no Supabase de teste.
+3. Abra **Entrar** e acesse a conta que vai administrar o monitor. Copie o **User UID** dessa conta em **Authentication → Users**. Coloque o UUID em `LOGIN_MONITOR_ADMIN_IDS` no `.env.local` e reinicie a prévia.
+4. Entre novamente e abra **Minha conta → Monitor de logins → Ver acessos**. Confira o total em 24 horas, em 7 dias, as contas únicas e os horários recentes. Confirme que uma segunda conta, fora da lista, não consegue consultar o monitor.
+
+O registro começa após a ativação e inclui somente confirmações de login bem-sucedidas feitas no StudyHub. A tabela guarda a identificação da conta e o horário. A exclusão da conta remove seus eventos. Se o banco estiver indisponível, o login continua e o servidor registra apenas que a gravação falhou.
+
+Antes de ativar o monitor para alunos, defina o prazo de retenção e configure a limpeza periódica no [Supabase Cron](https://supabase.com/docs/guides/cron/quickstart). Por exemplo, para retenção de 30 dias, programe diariamente `delete from public.studyhub_login_events where signed_in_at < now() - interval '30 days';`.
 
 ## IA e vídeos
 

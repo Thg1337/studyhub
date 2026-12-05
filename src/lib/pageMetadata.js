@@ -43,6 +43,12 @@ const staticPages = {
     file: 'conta.html',
     noindex: true
   },
+  '/login': {
+    title: 'Entrar | StudyHub',
+    description: 'Entre com um código enviado ao seu e-mail.',
+    file: 'login.html',
+    noindex: true
+  },
   '/privacidade': {
     title: 'Política de Privacidade | StudyHub',
     description: 'Entenda como o StudyHub usa seus dados e como apagá-los.',

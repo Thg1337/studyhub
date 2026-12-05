@@ -1,12 +1,14 @@
 import { authEnabled, clearSessionCookie, getAuthenticatedUser, isAccountOrigin, readAccessToken, setSessionCookie, supabaseAuth } from './_auth.js'
 import { reserveIpRequest } from './_usageBudget.js'
 import { assertBillingCanDelete, getBillingCustomer, getUserPlan, isBillingConfigured } from './_billing.js'
+import { canMonitorLogins, getLoginSummary, recordLogin } from './_loginActivity.js'
 
 const unavailable = (res) => res.status(503).json({ error: 'O acesso à conta está temporariamente indisponível.' })
 const invalidCode = (res) => res.status(400).json({ error: 'Código inválido ou expirado. Confira o e-mail ou peça um novo código.' })
 const missingSession = (res) => res.status(401).json({ error: 'Entre na sua conta para continuar.' })
 const methodFields = {
   send: ['email'],
+  'login-summary': [],
   verify: ['email', 'code'],
   logout: [],
   'send-delete-code': [],
@@ -55,7 +57,8 @@ async function accountView(user) {
     email: user.email,
     plan,
     canSubscribe: isBillingConfigured() && plan === 'free' && !customer?.deleting,
-    canManageBilling: Boolean(customer?.stripe_customer_id)
+    canManageBilling: Boolean(customer?.stripe_customer_id),
+    ...(canMonitorLogins(user.id) && { canMonitorLogins: true })
   }
 }
 
@@ -88,6 +91,12 @@ export default async function handler(req, res) {
     if (limit === 'limited') return rateLimited(res)
     if (limit === 'unavailable' || (limit === 'unconfigured' && process.env.NODE_ENV === 'production')) return unavailable(res)
 
+    if (action === 'login-summary') {
+      const user = await getAuthenticatedUser(req)
+      if (!user) return missingSession(res)
+      if (!canMonitorLogins(user.id)) return res.status(403).json({ error: 'Acesso reservado à administração.' })
+      return res.status(200).json({ summary: await getLoginSummary() })
+    }
     if (action === 'send') return await sendCode(res, email, true)
     if (action === 'verify') {
       const upstream = await verifyCode(email, code)
@@ -97,7 +106,11 @@ export default async function handler(req, res) {
       const data = await upstream.json()
       if (!data.user?.id || !data.user.email_confirmed_at || typeof data.user.email !== 'string' || data.user.email.toLowerCase() !== email || data.user.is_anonymous === true) return unavailable(res)
       setSessionCookie(res, data.access_token, data.expires_in)
-      return res.status(200).json({ user: await accountView(data.user) })
+      const [user] = await Promise.all([
+        accountView(data.user),
+        recordLogin(data.user.id).catch(() => console.warn('studyhub.login.activity_unavailable'))
+      ])
+      return res.status(200).json({ user })
     }
 
     const user = await getAuthenticatedUser(req)

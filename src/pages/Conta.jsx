@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import StudyPageHeader from '../components/StudyPageHeader.jsx'
 
 const inputClass = 'w-full rounded-xl border border-line bg-surface px-3 py-2 text-fg'
@@ -27,7 +27,66 @@ function CodeField({ value, onChange }) {
   </label>
 }
 
-export default function Conta() {
+function LoginActivity() {
+  const [summary, setSummary] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+
+  async function refresh() {
+    setError('')
+    setLoading(true)
+    try {
+      const data = await requestAccount({ action: 'login-summary' })
+      setSummary(data.summary)
+    } catch (failure) {
+      setSummary(null)
+      setError(failure.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <section className="grid gap-4 border-t border-line pt-5" aria-labelledby="login-monitor-title">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="login-monitor-title" className="font-semibold">Monitor de logins</h2>
+        <button type="button" className="btn btn-ghost" disabled={loading} onClick={refresh}>
+          {summary ? 'Atualizar' : 'Ver acessos'}
+        </button>
+      </div>
+      {loading && <p role="status" className="text-sm text-muted">Buscando acessos…</p>}
+      {error && <p role="alert" className="text-sm text-fg">{error}</p>}
+      {summary && <>
+        <dl className="grid gap-3 sm:grid-cols-3">
+          {[
+            ['Logins em 24 horas', summary.last24Hours],
+            ['Logins em 7 dias', summary.last7Days],
+            ['Contas únicas em 7 dias', summary.uniqueAccounts7Days]
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-xl border border-line p-3">
+              <dt className="text-sm text-muted">{label}</dt>
+              <dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div>
+          <h3 className="text-sm font-semibold">Acessos mais recentes</h3>
+          {summary.recent.length ? (
+            <ul className="mt-2 divide-y divide-[var(--line)] text-sm text-muted">
+              {summary.recent.map((value, index) => (
+                <li key={`${value}-${index}`} className="py-2"><time dateTime={value}>{date.format(new Date(value))}</time></li>
+              ))}
+            </ul>
+          ) : <p className="mt-2 text-sm text-muted">Nenhum login registrado nos últimos 7 dias.</p>}
+        </div>
+      </>}
+    </section>
+  )
+}
+
+export default function Conta({ loginOnly = false }) {
+  const navigate = useNavigate()
   const [session, setSession] = useState(null)
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
@@ -56,6 +115,7 @@ export default function Conta() {
         setSession((previous) => ({ ...previous, user: result.user }))
         setCode('')
         setSentTo('')
+        if (loginOnly) navigate('/conta', { replace: true })
       } else if (result.signedOut || result.deleted) {
         setSession((previous) => ({ ...previous, user: null }))
         setEmail('')
@@ -106,21 +166,23 @@ export default function Conta() {
   }
 
   return <main className="mx-auto max-w-3xl px-6 pb-24 pt-36">
-    <StudyPageHeader description="Entre com um código enviado ao seu e-mail.">Minha conta</StudyPageHeader>
+    <StudyPageHeader description={loginOnly ? 'Receba um código por e-mail para entrar ou criar sua conta.' : 'Acesse e gerencie sua conta do StudyHub.'}>
+      {loginOnly ? 'Entrar no StudyHub' : 'Minha conta'}
+    </StudyPageHeader>
     <section className="glass-strong grid gap-5 rounded-2xl p-5 sm:p-7" aria-label="Conta do StudyHub">
       {!session && !loadFailed && <p role="status" className="text-muted">Verificando sua sessão…</p>}
       {(loadFailed || session?.available === false) && <p role="status" className="text-muted">O acesso à conta está indisponível nesta versão.</p>}
-      {session?.available && !session.user && <form className="grid gap-4" onSubmit={submitLogin}>
+      {(session?.available || loginOnly && session) && !session.user && <form className="grid gap-4" onSubmit={submitLogin}>
         {sentTo ? <>
           <p className="break-words text-sm text-muted">Digite o código enviado para {sentTo}.</p>
           <CodeField value={code} onChange={setCode} />
         </> : <label className="grid gap-2 text-sm font-medium">
           E-mail
-          <input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)}
+          <input required type="email" autoComplete="email" value={email} disabled={!session?.available} onChange={(event) => setEmail(event.target.value)}
             maxLength={254} className={inputClass} />
         </label>}
         <div className="flex flex-wrap gap-2">
-          <button disabled={busy} className="btn btn-primary" type="submit">{sentTo ? 'Confirmar código' : 'Enviar código'}</button>
+          <button disabled={busy || !session?.available} className="btn btn-primary" type="submit">{sentTo ? 'Confirmar código' : 'Enviar código'}</button>
           {sentTo && <button disabled={busy} type="button" className="btn btn-ghost" onClick={() => {
             setSentTo('')
             setCode('')
@@ -129,7 +191,13 @@ export default function Conta() {
           }}>Trocar e-mail ou reenviar</button>}
         </div>
       </form>}
-      {session?.user && <>
+      {session?.user && loginOnly && (
+        <div className="grid justify-items-start gap-3">
+          <p className="break-words">Você já entrou como <strong>{session.user.email}</strong>.</p>
+          <Link to="/conta" className="btn btn-primary">Ir para Minha conta</Link>
+        </div>
+      )}
+      {session?.user && !loginOnly && <>
         <p className="break-words">Conta de <strong>{session.user.email}</strong></p>
         {session.user.plan && <p className="text-sm text-muted">Plano {session.user.plan === 'premium' ? 'premium' : 'gratuito'}</p>}
         <div className="flex flex-wrap gap-2">
@@ -147,6 +215,7 @@ export default function Conta() {
             </button>
           </form>
         </details>
+        {session.user.canMonitorLogins && <LoginActivity />}
       </>}
       {error && <p role="alert" className="text-sm text-fg">{error}</p>}
       {(notice || busy) && <p role="status" className="text-sm text-muted">{busy ? 'Aguarde…' : notice}</p>}
