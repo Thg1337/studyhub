@@ -11,12 +11,11 @@ const links = [
   { to: practicePath, label: 'Questões' },
   { to: '/simulados', label: 'Simulados' },
   { to: '/explore', label: 'Matérias' },
-  { to: '/login', label: 'Entrar' },
   { to: '/flashcards', label: 'Flashcards' },
   { to: '/favoritas', label: 'Salvas' },
   { to: '/progresso', label: 'Meu progresso' }
 ]
-const mainLinks = links.filter((link) => ['Início', 'Questões', 'Simulados', 'Matérias', 'Entrar'].includes(link.label))
+const mainLinks = links.filter((link) => ['Início', 'Questões', 'Simulados', 'Matérias'].includes(link.label))
 const studyLinks = links.filter((link) => ['Flashcards', 'Salvas', 'Meu progresso'].includes(link.label))
 
 function navSection(path) {
@@ -29,7 +28,7 @@ function MobileSheet(props) {
   return <motion.div {...props} inert={isPresent ? undefined : ''} aria-hidden={isPresent ? undefined : true} />
 }
 
-export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreloadRoute, scratchpadOpen, onToggleScratchpad }) {
+export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreloadRoute, scratchpadOpen, onToggleScratchpad, signedIn }) {
   const [open, setOpen] = React.useState(false)
   const menuButton = React.useRef(null)
   const studyMenu = React.useRef(null)
@@ -39,6 +38,8 @@ export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreload
   const activeSection = navSection(currentPath)
   const pendingSection = pendingPath && navSection(pendingPath)
   const isActive = (to) => to === activeSection
+  const profilePath = signedIn ? '/conta' : '/login'
+  const profileLabel = signedIn ? 'Minha conta' : 'Entrar'
 
   React.useEffect(() => {
     function closeOnOutsideClick(event) {
@@ -141,13 +142,13 @@ export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreload
             </button>
 
             <Link
-              to="/conta"
-              aria-label="Minha conta"
-              title="Minha conta"
-              aria-current={isActive('/conta') ? 'page' : undefined}
+              to={profilePath}
+              aria-label={profileLabel}
+              title={profileLabel}
+              aria-current={isActive(profilePath) ? 'page' : undefined}
               onClick={closeMenuOnNavigation}
-              onMouseEnter={() => onPreloadRoute?.('/conta')}
-              onFocus={() => onPreloadRoute?.('/conta')}
+              onMouseEnter={() => onPreloadRoute?.(profilePath)}
+              onFocus={() => onPreloadRoute?.(profilePath)}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line text-muted transition-colors duration-150 hover:border-line-strong hover:text-fg aria-[current=page]:border-[var(--accent-line)] aria-[current=page]:text-accent"
             >
               <UserRound className="h-5 w-5" aria-hidden="true" />

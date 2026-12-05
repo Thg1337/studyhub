@@ -1,22 +1,13 @@
-import React, { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import React, { useState } from 'react'
+import { Link, Navigate } from 'react-router-dom'
 import StudyPageHeader from '../components/StudyPageHeader.jsx'
+import { useToast } from '../components/Toast.jsx'
+import { requestAccount } from '../lib/accountSession.js'
 
 const inputClass = 'w-full rounded-xl border border-line bg-surface px-3 py-2 text-fg'
 const actions = {
   'send-delete-code': 'Enviar código para excluir',
   delete: 'Excluir minha conta'
-}
-
-async function requestAccount(body, signal) {
-  const response = await fetch('/api/auth', {
-    cache: 'no-store',
-    signal,
-    ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  })
-  const data = await response.json().catch(() => null)
-  if (!response.ok || !data) throw new Error(data?.error || 'Não foi possível acessar sua conta agora.')
-  return data
 }
 
 function CodeField({ value, onChange }) {
@@ -85,9 +76,9 @@ function LoginActivity() {
   )
 }
 
-export default function Conta({ loginOnly = false }) {
-  const navigate = useNavigate()
-  const [session, setSession] = useState(null)
+export default function Conta({ account, loginOnly = false }) {
+  const toast = useToast()
+  const { session, loadFailed, updateUser } = account
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [sentTo, setSentTo] = useState('')
@@ -95,15 +86,6 @@ export default function Conta({ loginOnly = false }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [loadFailed, setLoadFailed] = useState(false)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    requestAccount(undefined, controller.signal).then(setSession).catch(() => {
-      if (!controller.signal.aborted) setLoadFailed(true)
-    })
-    return () => controller.abort()
-  }, [])
 
   async function accountAction(body) {
     setBusy(true)
@@ -112,17 +94,12 @@ export default function Conta({ loginOnly = false }) {
     try {
       const result = await requestAccount(body)
       if (result.user) {
-        setSession((previous) => ({ ...previous, user: result.user }))
+        updateUser(result.user)
         setCode('')
         setSentTo('')
-        if (loginOnly) navigate('/conta', { replace: true })
       } else if (result.signedOut || result.deleted) {
-        setSession((previous) => ({ ...previous, user: null }))
-        setEmail('')
-        setCode('')
-        setSentTo('')
-        setDeleteReady(false)
-        setNotice(result.deleted ? 'Sua conta foi excluída.' : 'Você saiu da sua conta.')
+        updateUser(null)
+        toast(result.deleted ? 'Sua conta foi excluída.' : 'Você saiu da sua conta.', 'success')
       } else if (result.sent) {
         if (body.action === 'send-delete-code') setDeleteReady(true)
         else setSentTo(body.email)
@@ -165,6 +142,9 @@ export default function Conta({ loginOnly = false }) {
     void accountAction(deleteReady ? { action: 'delete', code } : { action: 'send-delete-code' })
   }
 
+  if (loginOnly && session?.user) return <Navigate to="/conta" replace />
+  if (!loginOnly && session?.available && !session.user) return <Navigate to="/login" replace />
+
   return <main className="mx-auto max-w-3xl px-6 pb-24 pt-36">
     <StudyPageHeader description={loginOnly ? 'Receba um código por e-mail para entrar ou criar sua conta.' : 'Acesse e gerencie sua conta do StudyHub.'}>
       {loginOnly ? 'Entrar no StudyHub' : 'Minha conta'}
@@ -191,13 +171,7 @@ export default function Conta({ loginOnly = false }) {
           }}>Trocar e-mail ou reenviar</button>}
         </div>
       </form>}
-      {session?.user && loginOnly && (
-        <div className="grid justify-items-start gap-3">
-          <p className="break-words">Você já entrou como <strong>{session.user.email}</strong>.</p>
-          <Link to="/conta" className="btn btn-primary">Ir para Minha conta</Link>
-        </div>
-      )}
-      {session?.user && !loginOnly && <>
+      {session?.user && <>
         <p className="break-words">Conta de <strong>{session.user.email}</strong></p>
         {session.user.plan && <p className="text-sm text-muted">Plano {session.user.plan === 'premium' ? 'premium' : 'gratuito'}</p>}
         <div className="flex flex-wrap gap-2">

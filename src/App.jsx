@@ -13,6 +13,7 @@ import { ThemeProvider } from './components/ThemeToggle.jsx'
 import { getPageMetadata, notFoundPage } from './lib/pageMetadata.js'
 import { updateMetadata } from './lib/updateMetadata.js'
 import { useScrollReveal } from './lib/useScrollReveal.js'
+import { useAccountSession } from './lib/accountSession.js'
 
 const ChatAI = lazy(() => import('./components/ChatAI.jsx'))
 const Scratchpad = lazy(() => import('./components/Scratchpad.jsx'))
@@ -175,6 +176,7 @@ export default function App() {
   const chatTrigger = useRef(null)
   // Mantém a página atual visível enquanto o código da próxima rota carrega.
   const requestedLocation = useLocation()
+  const account = useAccountSession(['/login', '/conta'].includes(requestedLocation.pathname.replace(/\/+$/, '').toLowerCase()))
   const deferredLocation = useDeferredValue(requestedLocation)
   const location = requestedLocation.pathname === deferredLocation.pathname ? requestedLocation : deferredLocation
   const contentRef = useRef(null)
@@ -229,6 +231,7 @@ export default function App() {
           <div className="relative min-h-screen">
             <a href="#conteudo-principal" className="skip-link">Pular para o conteúdo principal</a>
             <Navbar currentPath={location.pathname} pendingPath={pendingPath} onOpenChat={openChat}
+              signedIn={Boolean(account.session?.user)}
               scratchpadOpen={Boolean(scratchpadOpen)} onToggleScratchpad={() => setScratchpadOpen((value) => !value)}
               onPreloadRoute={preloadRoute} />
             <span className="sr-only" role="status" aria-live="polite">{pendingPath ? 'Carregando próxima página…' : pageAnnouncement}</span>
@@ -250,8 +253,8 @@ export default function App() {
                     <Route path="/flashcards" element={<Flashcards />} />
                     <Route path="/favoritas" element={<Favoritas onOpenChat={openChat} />} />
                     <Route path="/progresso" element={<Progresso />} />
-                    <Route path="/conta" element={<Conta key="account" />} />
-                    <Route path="/login" element={<Conta key="login" loginOnly />} />
+                    <Route path="/conta" element={<Conta key="account" account={account} />} />
+                    <Route path="/login" element={<Conta key="login" account={account} loginOnly />} />
                     <Route path="/privacidade" element={<Legal />} />
                     <Route path="/termos" element={<Legal terms />} />
                     <Route path="*" element={<PageNotice />} />
