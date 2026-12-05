@@ -1,7 +1,7 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence, useIsPresent, useReducedMotion } from 'framer-motion'
-import { MessageCircle, Menu, X, Sun, Moon, Pencil, ChevronDown } from 'lucide-react'
+import { MessageCircle, Menu, X, Sun, Moon, Pencil, ChevronDown, UserRound } from 'lucide-react'
 import { useTheme } from './ThemeToggle.jsx'
 
 const practicePath = '/quiz/Matemática'
@@ -14,11 +14,10 @@ const links = [
   { to: '/login', label: 'Entrar' },
   { to: '/flashcards', label: 'Flashcards' },
   { to: '/favoritas', label: 'Salvas' },
-  { to: '/progresso', label: 'Meu progresso' },
-  { to: '/conta', label: 'Minha conta' }
+  { to: '/progresso', label: 'Meu progresso' }
 ]
 const mainLinks = links.filter((link) => ['Início', 'Questões', 'Simulados', 'Matérias', 'Entrar'].includes(link.label))
-const studyLinks = links.filter((link) => ['Flashcards', 'Salvas', 'Meu progresso', 'Minha conta'].includes(link.label))
+const studyLinks = links.filter((link) => ['Flashcards', 'Salvas', 'Meu progresso'].includes(link.label))
 
 function navSection(path) {
   const normalized = path?.replace(/\/+$/, '').toLowerCase() || '/'
@@ -140,6 +139,19 @@ export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreload
             <button type="button" onClick={(event) => onOpenChat('', event.currentTarget)} className="btn btn-ghost !hidden !px-4 !py-2.5 lg:!inline-flex">
               <MessageCircle className="h-4 w-4" aria-hidden="true" /> Tirar dúvida
             </button>
+
+            <Link
+              to="/conta"
+              aria-label="Minha conta"
+              title="Minha conta"
+              aria-current={isActive('/conta') ? 'page' : undefined}
+              onClick={closeMenuOnNavigation}
+              onMouseEnter={() => onPreloadRoute?.('/conta')}
+              onFocus={() => onPreloadRoute?.('/conta')}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line text-muted transition-colors duration-150 hover:border-line-strong hover:text-fg aria-[current=page]:border-[var(--accent-line)] aria-[current=page]:text-accent"
+            >
+              <UserRound className="h-5 w-5" aria-hidden="true" />
+            </Link>
 
             <button
               type="button"
