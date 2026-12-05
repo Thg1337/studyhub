@@ -299,7 +299,7 @@ function AccountSettings({ account }) {
     }
   }
 
-  if (session?.available && !user) return <Navigate to="/login" replace />
+  if (session?.available && !user) return <SignIn account={account} />
 
   const premium = user?.plan === 'premium'
   return (

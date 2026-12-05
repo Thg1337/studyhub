@@ -17,6 +17,12 @@ export function useAccountSession(onAccountPage) {
   const pending = useRef(null)
 
   useEffect(() => {
+    if (!onAccountPage) {
+      setSession(null)
+      setLoadFailed(false)
+      return undefined
+    }
+
     async function refresh() {
       pending.current?.abort()
       const controller = new AbortController()

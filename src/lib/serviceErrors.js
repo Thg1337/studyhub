@@ -21,7 +21,7 @@ export function serviceHttpError(service, status, { code, retryAfter } = {}) {
     }
     message = `Limite de uso ${label}${code?.endsWith('_daily_limit') ? ' diário' : ''} atingido. ${retryMessage}`
   } else if (status === 504) message = `${subject} demorou para responder. Tente novamente.`
-  else if (status === 401 && service === 'IA') message = 'Entre em Minha conta para usar a IA.'
+  else if (status === 401 && service === 'IA') message = 'O tutor de IA está disponível no plano Premium.'
   else if (status === 401 || status === 403) message = `${subject} está indisponível por configuração. Tente novamente mais tarde.`
   else if (status >= 500) message = `${subject} está temporariamente indisponível. Tente novamente mais tarde.`
   else message = `Não foi possível ${service === 'IA' ? 'consultar a IA' : 'buscar vídeos'}. Tente novamente.`

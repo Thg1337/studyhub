@@ -1,7 +1,7 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence, useIsPresent, useReducedMotion } from 'framer-motion'
-import { MessageCircle, Menu, X, Sun, Moon, Pencil, ChevronDown, UserRound } from 'lucide-react'
+import { MessageCircle, Menu, X, Sun, Moon, Pencil, ChevronDown } from 'lucide-react'
 import { useTheme } from './ThemeToggle.jsx'
 
 const practicePath = '/quiz/Matemática'
@@ -28,7 +28,7 @@ function MobileSheet(props) {
   return <motion.div {...props} inert={isPresent ? undefined : ''} aria-hidden={isPresent ? undefined : true} />
 }
 
-export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreloadRoute, scratchpadOpen, onToggleScratchpad, signedIn }) {
+export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreloadRoute, scratchpadOpen, onToggleScratchpad }) {
   const [open, setOpen] = React.useState(false)
   const menuButton = React.useRef(null)
   const studyMenu = React.useRef(null)
@@ -38,9 +38,6 @@ export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreload
   const activeSection = navSection(currentPath)
   const pendingSection = pendingPath && navSection(pendingPath)
   const isActive = (to) => to === activeSection
-  const profilePath = signedIn ? '/conta' : '/login'
-  const profileLabel = signedIn ? 'Minha conta' : 'Entrar'
-
   React.useEffect(() => {
     function closeOnOutsideClick(event) {
       const menu = studyMenu.current
@@ -140,19 +137,6 @@ export default function Navbar({ currentPath, pendingPath, onOpenChat, onPreload
             <button type="button" onClick={(event) => onOpenChat('', event.currentTarget)} className="btn btn-ghost !hidden !px-4 !py-2.5 lg:!inline-flex">
               <MessageCircle className="h-4 w-4" aria-hidden="true" /> Tirar dúvida
             </button>
-
-            <Link
-              to={profilePath}
-              aria-label={profileLabel}
-              title={profileLabel}
-              aria-current={isActive(profilePath) ? 'page' : undefined}
-              onClick={closeMenuOnNavigation}
-              onMouseEnter={() => onPreloadRoute?.(profilePath)}
-              onFocus={() => onPreloadRoute?.(profilePath)}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line text-muted transition-colors duration-150 hover:border-line-strong hover:text-fg aria-[current=page]:border-[var(--accent-line)] aria-[current=page]:text-accent"
-            >
-              <UserRound className="h-5 w-5" aria-hidden="true" />
-            </Link>
 
             <button
               type="button"
