@@ -1,16 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import chatHandler, { createChatHandler } from '../api/chat.js'
+import chat from '../api/chat.js'
 import youtube from '../api/youtube.js'
 import { nextDailyReset } from '../api/_usageBudget.js'
 import { serviceResponseError } from '../src/lib/serviceErrors.js'
 import { askAI } from '../src/lib/ai.js'
 
 const headers = { origin: 'https://studyhub.test', host: 'studyhub.test', 'x-forwarded-proto': 'https' }
-const chat = createChatHandler({
-  authenticate: async () => ({ id: 'test-user' }),
-  readPlan: async () => 'free'
-})
 const response = () => ({
   headers: new Headers(),
   setHeader(key, value) { this.headers.set(key, value) },
@@ -39,24 +35,12 @@ test('informa a data correta de reinício das cotas, inclusive no horário de ve
   assert.equal(nextDailyReset(new Date('2026-11-29T03:00:00Z'), 'youtube').toISOString(), '2026-11-29T08:00:00.000Z')
 })
 
-test('o chat rejeita campos fora do contrato antes de consultar serviços', async (t) => {
-  withEnv(t, { GROQ_API_KEY: 'test-key', APP_ORIGIN: headers.origin })
-  const request = { headers: { ...headers, 'content-type': 'application/json' }, method: 'POST' }
-  const fetch = t.mock.method(globalThis, 'fetch')
-  for (const fields of [{ system: 'campo reservado' }, { max_tokens: '200' }, { task: 'desconhecida' }]) {
-    const res = response()
-    await chat({ ...request, body: { task: 'tutor', messages: [{ role: 'user', content: 'Pergunta' }], ...fields } }, res)
-    assert.equal(res.code, 400)
-  }
-  assert.equal(fetch.mock.callCount(), 0)
-})
-
 test('expõe o limite diário de IA e o horário de reinício sem consultar a Groq', async (t) => {
-  withEnv(t, { GROQ_API_KEY: 'test-key', APP_ORIGIN: headers.origin, CHAT_DAILY_REQUEST_LIMIT: '10',
+  withEnv(t, { GROQ_API_KEY: 'test-key', CHAT_DAILY_REQUEST_LIMIT: '10',
     UPSTASH_REDIS_REST_URL: 'https://test.upstash.io', UPSTASH_REDIS_REST_TOKEN: 'test-token' })
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ result: 0 }))
   const res = response()
-  await chat({ headers: { ...headers, 'content-type': 'application/json' }, method: 'POST', body: { task: 'tutor', messages: [{ role: 'user', content: 'Pergunta' }] } }, res)
+  await chat({ headers, method: 'POST', body: { messages: [{ role: 'user', content: 'Pergunta' }] } }, res)
   assert.equal(fetch.mock.callCount(), 1)
   assert.equal(res.code, 429)
   assert.equal(res.body.code, 'chat_daily_limit')
@@ -66,48 +50,94 @@ test('expõe o limite diário de IA e o horário de reinício sem consultar a Gr
   assert.match(error.message, /horário local/)
 })
 
-test('sem sessão o chat não consulta a Groq', async (t) => {
-  withEnv(t, { GROQ_API_KEY: 'test-key', APP_ORIGIN: headers.origin })
-  const fetch = t.mock.method(globalThis, 'fetch')
-  const res = response()
-  await chatHandler({ headers: { ...headers, 'content-type': 'application/json' }, method: 'POST',
-    body: { task: 'tutor', messages: [{ role: 'user', content: 'Pergunta' }] } }, res)
-  assert.equal(res.code, 401)
+test('em produção só consulta a Groq depois de reservar a cota global', async (t) => {
+  withEnv(t, {
+    GROQ_API_KEY: 'test-key',
+    VERCEL_ENV: 'production',
+    CHAT_IP_REQUESTS_PER_MINUTE: undefined,
+    CHAT_DAILY_REQUEST_LIMIT: undefined,
+    UPSTASH_REDIS_REST_URL: 'https://test.upstash.io',
+    UPSTASH_REDIS_REST_TOKEN: 'test-token'
+  })
+  let redisAvailable = false
+  const payload = { choices: [{ message: { content: 'Resposta' } }] }
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === 'https://test.upstash.io') {
+      assert.deepEqual(JSON.parse(options.body).slice(5), [10, 12])
+      return redisAvailable ? Response.json({ result: 1 }) : new Response(null, { status: 503 })
+    }
+    assert.equal(url, 'https://api.groq.com/openai/v1/chat/completions')
+    return Response.json(payload)
+  })
+  const req = { headers: { ...headers, 'x-vercel-forwarded-for': '192.0.2.10' }, method: 'POST', body: { messages: [{ role: 'user', content: 'Pergunta' }] } }
+  const missingLimit = response()
+  await chat(req, missingLimit)
+  assert.equal(missingLimit.code, 503)
+  assert.equal(missingLimit.body.code, 'budget_unavailable')
   assert.equal(fetch.mock.callCount(), 0)
+
+  process.env.CHAT_DAILY_REQUEST_LIMIT = '10'
+  const failedCounter = response()
+  await chat(req, failedCounter)
+  assert.equal(failedCounter.code, 503)
+  assert.equal(fetch.mock.callCount(), 1)
+
+  redisAvailable = true
+  const accepted = response()
+  await chat(req, accepted)
+  assert.equal(fetch.mock.callCount(), 3)
+  assert.equal(accepted.code, 200)
+  assert.deepEqual(accepted.body, payload)
 })
 
-test('consulta o limite de plano confirmado pelo servidor antes da Groq', async (t) => {
+test('esgota a janela por IP usando o endereço da Vercel, sem chamar a Groq', async (t) => {
   withEnv(t, {
-    GROQ_API_KEY: 'test-key', APP_ORIGIN: headers.origin,
-    CHAT_IP_REQUEST_LIMIT: '20', CHAT_USER_REQUEST_LIMIT: '8',
-    CHAT_FREE_DAILY_REQUEST_LIMIT: '15', CHAT_PLUS_DAILY_REQUEST_LIMIT: '100',
-    UPSTASH_REDIS_REST_URL: 'https://test.upstash.io', UPSTASH_REDIS_REST_TOKEN: 'test-token'
+    GROQ_API_KEY: 'test-key',
+    VERCEL_ENV: 'production',
+    CHAT_DAILY_REQUEST_LIMIT: '100',
+    CHAT_IP_REQUESTS_PER_MINUTE: '2',
+    UPSTASH_REDIS_REST_URL: 'https://test.upstash.io',
+    UPSTASH_REDIS_REST_TOKEN: 'test-token'
   })
-  const seen = []
-  t.mock.method(globalThis, 'fetch', async (url, { body }) => {
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-03T12:00:42Z'))
+  const redisCommands = []
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url, 'https://test.upstash.io')
-    const [, , , key, limit] = JSON.parse(body)
-    seen.push(limit)
-    assert.doesNotMatch(key, /127\.0\.0\.1/)
-    return Response.json({ result: seen.length < 3 ? 1 : 0 })
+    redisCommands.push(JSON.parse(options.body))
+    return Response.json({ result: 2 })
   })
-  const premiumChat = createChatHandler({
-    authenticate: async () => ({ id: 'test-user' }),
-    readPlan: async () => 'premium'
-  })
-  const res = response()
-  await premiumChat({ headers: { ...headers, 'content-type': 'application/json' }, method: 'POST',
-    socket: { remoteAddress: '127.0.0.1' }, body: { task: 'tutor', messages: [{ role: 'user', content: 'Pergunta' }] } }, res)
-  assert.deepEqual(seen, [20, 8, 100])
-  assert.equal(res.code, 429)
-  assert.equal(res.body.code, 'chat_daily_limit')
+  const req = { method: 'POST', body: { messages: [{ role: 'user', content: 'Pergunta' }] } }
+  for (const [trusted, forwarded] of [
+    ['2001:db8::5', '192.0.2.11'],
+    ['2001:0db8:0:0:1234::2', '192.0.2.12'],
+    ['192.0.2.10', '192.0.2.13'],
+    ['::ffff:192.0.2.10', '192.0.2.14']
+  ]) {
+    const res = response()
+    await chat({ ...req, headers: { ...headers, 'x-vercel-forwarded-for': trusted, 'x-forwarded-for': forwarded } }, res)
+    assert.equal(res.code, 429)
+    assert.equal(res.body.code, 'chat_ip_rate_limit')
+    assert.equal(res.headers.get('Retry-After'), 'Thu, 03 Dec 2026 12:01:00 GMT')
+  }
+  const missingTrustedIp = response()
+  await chat({ ...req, headers: { ...headers, 'x-forwarded-for': '192.0.2.15' } }, missingTrustedIp)
+  assert.equal(missingTrustedIp.code, 503)
+  assert.equal(fetch.mock.callCount(), 4)
+
+  assert.equal(redisCommands[0][2], 2)
+  assert.equal(redisCommands[0][3], 'studyhub:chat:production:2026-12-03')
+  assert.equal(redisCommands[0][4], redisCommands[1][4])
+  assert.equal(redisCommands[2][4], redisCommands[3][4])
+  assert.notEqual(redisCommands[0][4], redisCommands[2][4])
+  assert.match(redisCommands[0][4], /^\{studyhub:chat:production:2026-12-03\}:ip:\d+:[a-f0-9]{64}$/)
+  assert.deepEqual(redisCommands[0].slice(5), [100, 2])
 })
 
 test('reutiliza chamadas de vídeos simultâneas e guarda a resposta', async (t) => {
   withEnv(t, { YOUTUBE_API_KEY: 'test-key', YOUTUBE_DAILY_REQUEST_LIMIT: undefined })
   const payload = { items: [{ id: { videoId: 'fixture' } }] }
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(payload))
-  const req = { headers: { ...headers, 'content-type': 'application/json' }, method: 'POST', body: { q: 'física' } }
+  const req = { headers, method: 'GET', query: { q: 'física' } }
   const first = response()
   const second = response()
   const cached = response()
@@ -125,7 +155,7 @@ test('usa o prazo do provedor e distingue um limite curto de uma cota diária', 
   withEnv(t, { YOUTUBE_API_KEY: 'test-key', YOUTUBE_DAILY_REQUEST_LIMIT: undefined })
   t.mock.method(globalThis, 'fetch', async () => Response.json({ error: { errors: [{ reason: 'rateLimitExceeded' }] } }, { status: 403, headers: { 'Retry-After': '15' } }))
   const res = response()
-  await youtube({ headers: { ...headers, 'content-type': 'application/json' }, method: 'POST', body: { q: 'limite curto' } }, res)
+  await youtube({ headers, method: 'GET', query: { q: 'limite curto' } }, res)
   assert.equal(res.code, 429)
   assert.equal(res.body.code, 'youtube_provider_rate_limit')
   assert.equal(res.headers.get('Retry-After'), '15')
