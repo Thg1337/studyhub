@@ -2,16 +2,22 @@ import { authEnabled, clearSessionCookie, getAuthenticatedUser, isAccountOrigin,
 import { reserveIpRequest } from './_usageBudget.js'
 import { assertBillingCanDelete, getBillingCustomer, getUserPlan, isBillingConfigured } from './_billing.js'
 import { canMonitorLogins, getLoginSummary, recordLogin } from './_loginActivity.js'
+import { MAX_ACCOUNT_PASSWORD_BYTES, validNewPassword } from '../src/lib/accountPassword.js'
 
 const unavailable = (res) => res.status(503).json({ error: 'O acesso à conta está temporariamente indisponível.' })
 const invalidCode = (res) => res.status(400).json({ error: 'Código inválido ou expirado. Confira o e-mail ou peça um novo código.' })
 const missingSession = (res) => res.status(401).json({ error: 'Entre na sua conta para continuar.' })
 const methodFields = {
   send: ['email'],
+  signup: ['email', 'password'],
+  'resend-signup': ['email'],
+  'password-login': ['email', 'password'],
   'login-summary': [],
   verify: ['email', 'code'],
   logout: [],
   'send-delete-code': [],
+  'send-password-code': [],
+  'change-password': ['password', 'code'],
   delete: ['code']
 }
 
@@ -25,7 +31,12 @@ function parseAction(req) {
   const email = body.email?.trim().toLowerCase()
   if (fields.includes('email') && (body.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email))) return null
   if (fields.includes('code') && !/^\d{6,10}$/.test(body.code)) return null
-  return { action: body.action, email, code: body.code }
+  const password = body.password
+  if (fields.includes('password')) {
+    if (!password.length || password.includes('\u0000') || Buffer.byteLength(password) > MAX_ACCOUNT_PASSWORD_BYTES) return null
+    if (body.action !== 'password-login' && !validNewPassword(password)) return null
+  }
+  return { action: body.action, email, code: body.code, password }
 }
 
 function isRateLimited(status) {
@@ -36,10 +47,14 @@ function rateLimited(res) {
   return res.status(429).json({ error: 'Muitas tentativas. Aguarde pelo menos um minuto e tente novamente.' })
 }
 
-async function sendCode(res, email, createUser) {
-  const upstream = await supabaseAuth('/otp', { method: 'POST', data: { email, create_user: createUser } })
+async function sendCode(res, email) {
+  const upstream = await supabaseAuth('/otp', { method: 'POST', data: { email, create_user: false } })
   if (isRateLimited(upstream.status)) return rateLimited(res)
-  if (!upstream.ok) return unavailable(res)
+  if (upstream.status >= 500) return unavailable(res)
+  if (!upstream.ok) {
+    const details = await upstream.json().catch(() => null)
+    if (!['otp_disabled', 'user_not_found'].includes(details?.error_code)) return unavailable(res)
+  }
   return res.status(200).json({ sent: true })
 }
 
@@ -62,6 +77,17 @@ async function accountView(user) {
   }
 }
 
+async function finishSignIn(res, data, email) {
+  if (!data?.user?.id || !data.user.email_confirmed_at || typeof data.user.email !== 'string' ||
+    data.user.email.toLowerCase() !== email || data.user.is_anonymous === true) return unavailable(res)
+  setSessionCookie(res, data.access_token, data.expires_in)
+  const [user] = await Promise.all([
+    accountView(data.user),
+    recordLogin(data.user.id).catch(() => console.warn('studyhub.login.activity_unavailable'))
+  ])
+  return res.status(200).json({ user })
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store')
   if (!['GET', 'POST'].includes(req.method)) return res.status(405).json({ error: 'Método não permitido.' })
@@ -77,7 +103,7 @@ export default async function handler(req, res) {
     if (!isAccountOrigin(req)) return res.status(403).json({ error: 'Origem não permitida.' })
     const input = parseAction(req)
     if (!input) return res.status(400).json({ error: 'Confira os dados e tente novamente.' })
-    const { action, email, code } = input
+    const { action, email, code, password } = input
 
     if (action === 'logout') {
       // This app does not keep refresh tokens. Remove its cookie even if Supabase is down.
@@ -97,33 +123,65 @@ export default async function handler(req, res) {
       if (!canMonitorLogins(user.id)) return res.status(403).json({ error: 'Acesso reservado à administração.' })
       return res.status(200).json({ summary: await getLoginSummary() })
     }
-    if (action === 'send') return await sendCode(res, email, true)
+    if (action === 'send') return await sendCode(res, email)
+    if (action === 'signup' || action === 'resend-signup') {
+      const signup = action === 'signup'
+      const upstream = await supabaseAuth(signup ? '/signup' : '/resend', {
+        method: 'POST', data: signup ? { email, password } : { email, type: 'signup' }
+      })
+      if (isRateLimited(upstream.status)) return rateLimited(res)
+      if (!upstream.ok) {
+        if (upstream.status >= 500) return unavailable(res)
+        const details = await upstream.json().catch(() => null)
+        if (details?.error_code === 'weak_password') {
+          return res.status(400).json({ error: 'Escolha uma senha mais forte. Prefira uma frase longa e difícil de adivinhar.' })
+        }
+        if (['user_already_exists', 'email_exists'].includes(details?.error_code)) return res.status(200).json({ sent: true })
+        return res.status(400).json({ error: 'Não foi possível iniciar o cadastro. Confira os dados ou tente entrar com sua conta.' })
+      }
+      return res.status(200).json({ sent: true })
+    }
+    if (action === 'password-login') {
+      const upstream = await supabaseAuth('/token?grant_type=password', { method: 'POST', data: { email, password } })
+      if (isRateLimited(upstream.status)) return rateLimited(res)
+      if ([400, 401, 403, 422].includes(upstream.status)) {
+        return res.status(401).json({ error: 'Confira o e-mail e a senha. Se ainda não confirmou o endereço, entre com um código.' })
+      }
+      if (!upstream.ok) return unavailable(res)
+      return await finishSignIn(res, await upstream.json(), email)
+    }
     if (action === 'verify') {
       const upstream = await verifyCode(email, code)
       if (isRateLimited(upstream.status)) return rateLimited(res)
       if ([400, 401, 403, 422].includes(upstream.status)) return invalidCode(res)
       if (!upstream.ok) return unavailable(res)
-      const data = await upstream.json()
-      if (!data.user?.id || !data.user.email_confirmed_at || typeof data.user.email !== 'string' || data.user.email.toLowerCase() !== email || data.user.is_anonymous === true) return unavailable(res)
-      setSessionCookie(res, data.access_token, data.expires_in)
-      const [user] = await Promise.all([
-        accountView(data.user),
-        recordLogin(data.user.id).catch(() => console.warn('studyhub.login.activity_unavailable'))
-      ])
-      return res.status(200).json({ user })
+      return await finishSignIn(res, await upstream.json(), email)
     }
 
     const user = await getAuthenticatedUser(req)
     if (!user) return missingSession(res)
-    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return unavailable(res)
-    if (action === 'send-delete-code') return await sendCode(res, user.email, false)
+    if (action === 'send-password-code') return await sendCode(res, user.email)
+    if (!process.env.SUPABASE_SERVICE_ROLE_KEY && action !== 'change-password') return unavailable(res)
+    if (action === 'send-delete-code') return await sendCode(res, user.email)
 
     const confirmation = await verifyCode(user.email, code)
     if (isRateLimited(confirmation.status)) return rateLimited(res)
     if ([400, 401, 403, 422].includes(confirmation.status)) return invalidCode(res)
     if (!confirmation.ok) return unavailable(res)
-    const { user: verifiedUser } = await confirmation.json()
+    const { user: verifiedUser, access_token: accessToken, expires_in: expiresIn } = await confirmation.json()
     if (!verifiedUser?.email_confirmed_at || verifiedUser.id !== user.id) return invalidCode(res)
+
+    if (action === 'change-password') {
+      if (!accessToken) return unavailable(res)
+      const changed = await supabaseAuth('/user', { method: 'PUT', data: { password }, accessToken })
+      if (isRateLimited(changed.status)) return rateLimited(res)
+      if (!changed.ok) {
+        if (changed.status >= 500) return unavailable(res)
+        return res.status(400).json({ error: 'Escolha uma senha nova e peça outro código para tentar novamente.' })
+      }
+      setSessionCookie(res, accessToken, expiresIn)
+      return res.status(200).json({ passwordChanged: true })
+    }
 
     await assertBillingCanDelete(user.id)
     const deleted = await supabaseAuth(`/admin/users/${encodeURIComponent(user.id)}`, { method: 'DELETE', admin: true })

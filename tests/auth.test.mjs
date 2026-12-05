@@ -87,6 +87,63 @@ const otherId = '6c2f0332-16b0-45a0-8e27-241511f567e0'
 const accountEmail = 'conta@example.test'
 const authPost = { method: 'POST', headers: { origin, 'content-type': 'application/json', cookie } }
 
+test('o login por código mantém a mesma resposta para e-mails sem conta', async (t) => {
+  configureAuth(t)
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.ok(url.endsWith('/auth/v1/otp'))
+    assert.deepEqual(JSON.parse(options.body), { email: accountEmail, create_user: false })
+    return Response.json({ error_code: 'otp_disabled' }, { status: 422 })
+  })
+  const res = makeResponse()
+  await auth({ ...authPost, body: { action: 'send', email: accountEmail } }, res)
+  assert.equal(res.code, 200)
+  assert.deepEqual(res.body, { sent: true })
+  assert.equal(res.headers.get('Set-Cookie'), null)
+})
+
+test('o cadastro encaminha a senha ao Supabase e aguarda confirmação de e-mail', async (t) => {
+  configureAuth(t)
+  const password = 'senha de teste 2026'
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(new URL(url).pathname, '/auth/v1/signup')
+    assert.deepEqual(JSON.parse(options.body), { email: accountEmail, password })
+    return Response.json({ id: adminId, email: accountEmail })
+  })
+  const weak = makeResponse()
+  await auth({ ...authPost, body: { action: 'signup', email: accountEmail, password: 'curta' } }, weak)
+  assert.equal(weak.code, 400)
+  assert.equal(fetch.mock.callCount(), 0)
+  const res = makeResponse()
+  await auth({ ...authPost, body: { action: 'signup', email: accountEmail, password } }, res)
+  assert.equal(res.code, 200)
+  assert.deepEqual(res.body, { sent: true })
+  assert.equal(res.headers.get('Set-Cookie'), null)
+})
+
+test('o login com senha só cria sessão para um endereço confirmado', async (t) => {
+  configureAuth(t)
+  let confirmed = false
+  const password = 'senha de teste 2026'
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.ok(url.endsWith('/auth/v1/token?grant_type=password'))
+    assert.deepEqual(JSON.parse(options.body), { email: accountEmail, password })
+    return Response.json({ access_token: token, expires_in: 3600,
+      user: { id: adminId, email: accountEmail, email_confirmed_at: confirmed ? '2026-01-01' : null } })
+  })
+  const input = { ...authPost, body: { action: 'password-login', email: accountEmail, password } }
+  const refused = makeResponse()
+  await auth(input, refused)
+  assert.equal(refused.code, 503)
+  assert.equal(refused.headers.get('Set-Cookie'), null)
+  confirmed = true
+  const res = makeResponse()
+  await auth(input, res)
+  assert.equal(res.code, 200)
+  assert.equal(res.body.user.email, accountEmail)
+  assert.ok(res.headers.get('Set-Cookie')?.includes('HttpOnly; SameSite=Strict'))
+  assert.equal(res.body.user.password, undefined)
+})
+
 test('registra somente identificador após o Supabase confirmar o login', async (t) => {
   configureAuth(t)
   process.env.LOGIN_MONITOR_ADMIN_IDS = adminId

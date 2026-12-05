@@ -19,10 +19,10 @@ Use Node.js 24 e execute `npm run dev:local`. A prévia em `http://127.0.0.1:517
 
 ## Teste de conta e cobrança
 
-1. Em um projeto Supabase de teste, aplique [a migração de cobrança](../supabase/migrations/202612040001_billing.sql). Configure os modelos de e-mail de confirmação e login para enviar o código `{{ .Token }}`. Configure a entrega por SMTP conforme o ambiente e confira os limites e a validade do código.
+1. Em um projeto Supabase de teste, aplique [a migração de cobrança](../supabase/migrations/202612040001_billing.sql). Habilite cadastro por e-mail com confirmação. Configure os modelos de confirmação e login para enviar o código `{{ .Token }}`. Configure a entrega por SMTP conforme o ambiente e confira os limites e a validade do código.
 2. Na Stripe em modo de teste, crie um preço recorrente e habilite o portal de cobrança. Use a chave de teste e mantenha os dados do cartão no checkout hospedado.
 3. Configure o endpoint `/api/stripe-webhook` no ambiente que receberá os eventos. Para testes locais, encaminhe eventos da Stripe de teste para `http://127.0.0.1:5173/api/stripe-webhook` e use o segredo desse encaminhamento. Assine `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.paid` e `invoice.payment_failed`.
-4. Abra **Minha conta**, solicite o código e confira a sessão. Teste o clique para assinar, o envio repetido de eventos, o acesso após confirmação da assinatura, o cancelamento e a exclusão da conta. Use somente dados e cartões de teste fornecidos pela Stripe.
+4. Abra **Entrar → Criar conta**, preencha e-mail e senha e confirme o código recebido. Saia da conta e teste a entrada com a senha. O acesso por código continua disponível para contas existentes. Teste o clique para assinar, o envio repetido de eventos, o acesso após confirmação da assinatura, o cancelamento e a exclusão da conta. Use somente dados e cartões de teste fornecidos pela Stripe.
 5. As exclusões removem a conta e os vínculos locais de cobrança. Uma assinatura ativa ou checkout pendente precisa ser encerrado primeiro. Dados de estudo no navegador podem ser apagados em **Privacidade**.
 
 ## Monitor de logins
