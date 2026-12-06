@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test('cria, edita e revisa um flashcard sem alterar a meta de questões', async ({ page }) => {
   await page.goto('/flashcards')
-  await page.getByRole('button', { name: 'Criar manualmente' }).click()
+  await page.getByRole('button', { name: 'Criar cartão', exact: true }).click()
   await expect(page.getByLabel('Assunto', { exact: true })).toBeFocused()
   await page.getByLabel('Assunto', { exact: true }).fill('Matemática')
   await page.getByLabel('Pergunta', { exact: true }).fill('Qual é a metade de 20?')
@@ -19,7 +19,8 @@ test('cria, edita e revisa um flashcard sem alterar a meta de questões', async 
   await expect(page.getByText('1 flashcard revisado hoje')).toBeVisible()
 
   const navigation = page.getByRole('navigation', { name: 'Navegação principal' })
-  await navigation.getByRole('link', { name: 'Progresso' }).click()
+  await navigation.getByText('Meu estudo', { exact: true }).click()
+  await navigation.getByRole('link', { name: 'Meu progresso' }).click()
   await expect(page.getByText('1 flashcard revisado hoje')).toBeVisible()
   await expect(page.getByText('0 de 10 questões hoje')).toBeVisible()
 })

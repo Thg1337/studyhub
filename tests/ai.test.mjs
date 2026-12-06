@@ -2,12 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { askAI, cleanAIResponse } from '../src/lib/ai.js'
 import { serviceHttpError, serviceNetworkError } from '../src/lib/serviceErrors.js'
-import { createChatHandler } from '../api/chat.js'
-
-const chatHandler = createChatHandler({
-  authenticate: async () => ({ id: 'test-user' }),
-  readPlan: async () => 'free'
-})
+import chatHandler from '../api/chat.js'
 
 test('a revisão de questões envia temperatura zero ao provedor', async () => {
   const originalFetch = globalThis.fetch

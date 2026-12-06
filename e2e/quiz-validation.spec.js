@@ -29,7 +29,8 @@ test('deixa o assunto livre visível no celular e mantém os atalhos', async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 
   await page.goto('/quiz/Matem%C3%A1tica?estudo=gerar&topic=Fra%C3%A7%C3%B5es')
-  await expect(topic).toBeFocused()
+  await expect(page.getByText('Criar treino por assunto', { exact: true })).toBeFocused()
+  await expect(topic).toBeVisible()
   await expect(topic).toHaveValue('Frações')
 
   await page.goto('/quiz/Matem%C3%A1tica?estudo=erros')

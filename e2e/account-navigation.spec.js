@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('o ícone de perfil alterna entre Entrar e Minha conta', async ({ page }) => {
+test('a experiência gratuita dispensa login e a rota de conta permite entrar e sair', async ({ page }) => {
   const user = { email: 'aluno@example.test', plan: 'free' }
   let activeUser = null
   await page.route('**/api/auth', async (route) => {
@@ -22,11 +22,8 @@ test('o ícone de perfil alterna entre Entrar e Minha conta', async ({ page }) =
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   const header = page.getByRole('banner')
-  const enter = header.getByRole('link', { name: 'Entrar', exact: true })
-  const profile = header.getByRole('link', { name: 'Minha conta', exact: true })
-  await expect(enter).toHaveAttribute('href', '/login')
-  await expect(enter).toHaveText('')
-  await enter.click()
+  await expect(header.getByRole('link', { name: 'Entrar', exact: true })).toHaveCount(0)
+  await page.goto('/conta')
   await expect(page.getByRole('heading', { name: 'Entrar no StudyHub' })).toBeVisible()
   await page.getByRole('button', { name: 'Entrar com código por e-mail' }).click()
   await page.getByLabel('E-mail', { exact: true }).fill(user.email)
@@ -35,14 +32,14 @@ test('o ícone de perfil alterna entre Entrar e Minha conta', async ({ page }) =
   await page.getByRole('button', { name: 'Confirmar código' }).click()
 
   await expect(page).toHaveURL(/\/conta$/)
-  await expect(profile).toHaveAttribute('href', '/conta')
+  await expect(page.getByRole('heading', { name: 'Minha conta' })).toBeVisible()
   await expect(page.getByText(user.email, { exact: true })).toBeVisible()
   await page.reload()
-  await expect(profile).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Minha conta' })).toBeVisible()
   await page.getByRole('button', { name: 'Sair', exact: true }).click()
 
-  await expect(page).toHaveURL(/\/login$/)
-  await expect(enter).toHaveAttribute('href', '/login')
+  await expect(page).toHaveURL(/\/conta$/)
+  await expect(page.getByRole('heading', { name: 'Entrar no StudyHub' })).toBeVisible()
   await expect(page.getByText('Você saiu da sua conta.')).toBeVisible()
 })
 
@@ -64,7 +61,7 @@ test('cadastro pede senha e confirma o e-mail antes de abrir Minha conta', async
     throw new Error('Operação inesperada no teste de cadastro')
   })
 
-  await page.goto('/login')
+  await page.goto('/conta')
   await page.getByRole('button', { name: 'Criar conta', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Crie sua conta' })).toBeVisible()
   await page.getByLabel('E-mail', { exact: true }).fill(email)
@@ -98,7 +95,7 @@ test('aproveita o código recebido quando o Supabase bloqueia novos envios', asy
     return route.fulfill({ json: { user } })
   })
 
-  await page.goto('/login')
+  await page.goto('/conta')
   const signup = page.getByRole('button', { name: 'Criar conta', exact: true })
   await signup.click()
   await page.getByLabel('E-mail', { exact: true }).fill(email)
@@ -128,7 +125,7 @@ test('a prévia local cria conta sem código e mantém esse modo depois de sair'
     user = { email, plan: 'free' }
     return route.fulfill({ json: { user } })
   })
-  await page.goto('/login')
+  await page.goto('/conta')
   const signup = page.getByRole('button', { name: 'Criar conta', exact: true })
   await signup.click()
   await expect(page.getByText('Use seu e-mail e crie uma senha para acessar sua conta.')).toBeVisible()

@@ -12,7 +12,7 @@ if KEYS[2] then
   redis.call('EXPIRE', KEYS[2], 120)
 end
 redis.call('INCR', KEYS[1])
-redis.call('EXPIRE', KEYS[1], 172800)
+redis.call('EXPIRE', KEYS[1], (not KEYS[2] and tonumber(ARGV[2])) or 172800)
 return 1
 `
 
@@ -81,13 +81,29 @@ export function reserveYouTubeRequest(env = process.env, now = new Date()) {
   return reserveRequest('youtube', env.YOUTUBE_DAILY_REQUEST_LIMIT, pacificDay.format(now), env)
 }
 
-async function reserveRequest(service, configuredLimit, day, env, ipRate) {
-  if (!configuredLimit) return 'unconfigured'
-  const limit = Number(configuredLimit)
+function redisCredentials(env) {
   // The Vercel integration provides the KV_* names. Select a complete pair from one source.
   const explicitRedis = env.UPSTASH_REDIS_REST_URL !== undefined || env.UPSTASH_REDIS_REST_TOKEN !== undefined
-  const urlValue = explicitRedis ? env.UPSTASH_REDIS_REST_URL : env.KV_REST_API_URL
-  const token = explicitRedis ? env.UPSTASH_REDIS_REST_TOKEN : env.KV_REST_API_TOKEN
+  return explicitRedis
+    ? { urlValue: env.UPSTASH_REDIS_REST_URL, token: env.UPSTASH_REDIS_REST_TOKEN }
+    : { urlValue: env.KV_REST_API_URL, token: env.KV_REST_API_TOKEN }
+}
+
+export function reserveIpRequest(req, service, env = process.env, now = new Date()) {
+  const limit = env[`${service.toUpperCase()}_IP_REQUEST_LIMIT`]
+  if (!limit) return 'unconfigured'
+  const group = chatIpGroup(req, env)
+  const { token } = redisCredentials(env)
+  if (!group || !token) return 'unavailable'
+  const hash = createHmac('sha256', token).update(`studyhub:${service}:ip:${group}`).digest('hex')
+  const minute = Math.floor(now.getTime() / MINUTE_MS)
+  return reserveRequest(`${service}:ip:${hash}`, limit, minute, env, undefined, 120)
+}
+
+async function reserveRequest(service, configuredLimit, day, env, ipRate, ttl) {
+  if (!configuredLimit) return 'unconfigured'
+  const limit = Number(configuredLimit)
+  const { urlValue, token } = redisCredentials(env)
   if (!Number.isSafeInteger(limit) || limit < 1 || !urlValue || !token) return 'unavailable'
 
   try {
@@ -105,6 +121,7 @@ async function reserveRequest(service, configuredLimit, day, env, ipRate) {
       keys.push(`{${dailyKey}}:ip:${ipRate.window}:${ipHash}`)
       limits.push(ipRate.perMinute)
     }
+    if (ttl) limits.push(ttl)
     const response = await fetch(url.origin, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },

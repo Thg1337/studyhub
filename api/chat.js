@@ -1,6 +1,7 @@
 import { createOriginChecker } from './_origin.js'
 import { nextChatIpReset, nextDailyReset, reserveChatRequest } from './_usageBudget.js'
 import { reportProvider, sendProviderError } from './_provider.js'
+import { systemForTask } from './_chatPrompts.js'
 
 const isAllowedOrigin = createOriginChecker()
 
@@ -42,7 +43,21 @@ export default async function handler(req, res) {
     res.status(400).json({ error: 'Mensagens inválidas ou acima do limite' })
     return
   }
-  const system = String(body.system || '').trim()
+  const hasTask = body.task !== undefined
+  if (hasTask && typeof body.task !== 'string') {
+    return res.status(400).json({ error: 'Solicitação de IA inválida' })
+  }
+  const system = hasTask ? systemForTask(body) : String(body.system || '').trim()
+  if (hasTask && (!system || messages.at(-1).role !== 'user' ||
+    (body.task === 'tutor' ? messages.length > 8 : messages.length !== 1) ||
+    (body.context !== undefined && (body.task !== 'tutor' || typeof body.context !== 'string' || body.context.length > 3500)))) {
+    return res.status(400).json({ error: 'Solicitação de IA inválida' })
+  }
+  if (hasTask && body.context) {
+    messages[messages.length - 1] = {
+      role: 'user', content: JSON.stringify({ contextoDaQuestao: body.context, pergunta: messages.at(-1).content })
+    }
+  }
   const finalMessages = system ? [{ role: 'system', content: system }, ...messages] : messages
 
   if (body.model && body.model !== MODEL) {

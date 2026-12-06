@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import chat from '../api/chat.js'
 import youtube from '../api/youtube.js'
-import { nextDailyReset } from '../api/_usageBudget.js'
+import { nextDailyReset, reserveIpRequest } from '../api/_usageBudget.js'
 import { serviceResponseError } from '../src/lib/serviceErrors.js'
 import { askAI } from '../src/lib/ai.js'
 
@@ -33,6 +33,32 @@ test('informa a data correta de reinício das cotas, inclusive no horário de ve
   assert.equal(nextDailyReset(new Date('2026-06-01T16:00:00Z'), 'youtube').toISOString(), '2026-06-02T07:00:00.000Z')
   assert.equal(nextDailyReset(new Date('2026-03-07T16:00:00Z'), 'youtube').toISOString(), '2026-03-08T08:00:00.000Z')
   assert.equal(nextDailyReset(new Date('2026-11-29T03:00:00Z'), 'youtube').toISOString(), '2026-11-29T08:00:00.000Z')
+})
+
+test('aplica limites por IP separados para autenticação e YouTube com as credenciais da Vercel', async (t) => {
+  const env = {
+    VERCEL_ENV: 'production',
+    KV_REST_API_URL: 'https://test.upstash.io',
+    KV_REST_API_TOKEN: 'test-token',
+    AUTH_IP_REQUEST_LIMIT: '10',
+    YOUTUBE_IP_REQUEST_LIMIT: '30'
+  }
+  const req = { headers: { 'x-vercel-forwarded-for': '192.0.2.10' } }
+  const now = new Date('2026-12-03T12:00:42Z')
+  const commands = []
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, env.KV_REST_API_URL)
+    commands.push(JSON.parse(options.body))
+    return Response.json({ result: commands.length === 1 ? 0 : 1 })
+  })
+
+  assert.equal(await reserveIpRequest(req, 'auth', env, now), 'limited')
+  assert.equal(await reserveIpRequest(req, 'youtube', env, now), 'allowed')
+  assert.equal(await reserveIpRequest({}, 'auth', env, now), 'unavailable')
+  assert.equal(fetch.mock.callCount(), 2)
+  assert.match(commands[0][3], /^studyhub:auth:ip:[a-f0-9]{64}:production:\d+$/)
+  assert.match(commands[1][3], /^studyhub:youtube:ip:[a-f0-9]{64}:production:\d+$/)
+  assert.deepEqual(commands.map((command) => command.slice(4)), [[10, 120], [30, 120]])
 })
 
 test('expõe o limite diário de IA e o horário de reinício sem consultar a Groq', async (t) => {
@@ -137,7 +163,7 @@ test('reutiliza chamadas de vídeos simultâneas e guarda a resposta', async (t)
   withEnv(t, { YOUTUBE_API_KEY: 'test-key', YOUTUBE_DAILY_REQUEST_LIMIT: undefined })
   const payload = { items: [{ id: { videoId: 'fixture' } }] }
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(payload))
-  const req = { headers, method: 'GET', query: { q: 'física' } }
+  const req = { headers: { ...headers, 'content-type': 'application/json' }, method: 'POST', body: { q: 'física' } }
   const first = response()
   const second = response()
   const cached = response()
@@ -155,7 +181,7 @@ test('usa o prazo do provedor e distingue um limite curto de uma cota diária', 
   withEnv(t, { YOUTUBE_API_KEY: 'test-key', YOUTUBE_DAILY_REQUEST_LIMIT: undefined })
   t.mock.method(globalThis, 'fetch', async () => Response.json({ error: { errors: [{ reason: 'rateLimitExceeded' }] } }, { status: 403, headers: { 'Retry-After': '15' } }))
   const res = response()
-  await youtube({ headers, method: 'GET', query: { q: 'limite curto' } }, res)
+  await youtube({ headers: { ...headers, 'content-type': 'application/json' }, method: 'POST', body: { q: 'limite curto' } }, res)
   assert.equal(res.code, 429)
   assert.equal(res.body.code, 'youtube_provider_rate_limit')
   assert.equal(res.headers.get('Retry-After'), '15')

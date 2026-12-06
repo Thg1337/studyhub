@@ -46,7 +46,7 @@ test('retoma treino e revisão separadamente e protege rascunho do mesmo tipo', 
   await expect(page.getByText('Enunciado de prática 1', { exact: true })).toBeVisible()
   await expect(page.getByText('Correto!', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Sair e salvar para depois' }).click()
-  await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Prática', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Questões', exact: true }).click()
   await expect(page).toHaveURL(new RegExp(practiceRoute + '$'))
   await page.goBack()
   await expect(page).toHaveURL(practiceRoute + '?estudo=continuar-pratica')

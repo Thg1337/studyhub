@@ -184,6 +184,7 @@ export default function Quiz({ onOpenChat }) {
     setTopic(draft.topic || '')
     setDiscipline(draft.discipline || 'Não classificada')
     beginSession(draft.questions, draft)
+    questionPanel.current?.focus()
   }, [beginSession])
 
   React.useEffect(() => {
