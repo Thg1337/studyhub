@@ -15,7 +15,7 @@ import {
   Mail,
   ShieldCheck,
   UserRound,
-} from 'lucide-react'
+} from '../components/Glyphs.jsx'
 import DockGlass from '../components/DockGlass.jsx'
 import { useToast } from '../components/Toast.jsx'
 import { requestAccount } from '../lib/accountSession.js'
@@ -104,7 +104,7 @@ function AccountHeading({ title = 'Minha conta', email, children }) {
     <header className="practice-heading">
       <div className="practice-identity">
         <span className="practice-mark" aria-hidden="true">
-          <UserRound size={32} />
+          <UserRound illustrated size={32} />
         </span>
         <div className="min-w-0">
           <p className="page-kicker">
@@ -134,7 +134,7 @@ function StudyLinks() {
       ].map(([to, label, Icon, tone]) => (
         <Link key={to} className="account-row" to={to}>
           <span className={tone}>
-            <Icon size={20} aria-hidden="true" />
+            <Icon illustrated size={20} aria-hidden="true" />
           </span>
           {label}
           <ArrowRight size={16} aria-hidden="true" />
@@ -625,7 +625,7 @@ function AccountSettings({ account }) {
               >
                 <DockGlass />
                 <div className="account-panel-title">
-                  <BookOpen size={21} aria-hidden="true" />
+                  <BookOpen illustrated size={21} aria-hidden="true" />
                   <h2
                     id="account-access"
                     className="font-display text-xl font-semibold"
@@ -643,7 +643,7 @@ function AccountSettings({ account }) {
                 aria-labelledby="account-security"
               >
                 <div className="account-panel-title">
-                  <ShieldCheck size={21} aria-hidden="true" />
+                  <ShieldCheck illustrated size={21} aria-hidden="true" />
                   <h2
                     id="account-security"
                     className="font-display text-xl font-semibold"

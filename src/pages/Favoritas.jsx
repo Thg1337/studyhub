@@ -17,7 +17,7 @@ import {
   X,
   Trash2,
   XCircle,
-} from 'lucide-react'
+} from '../components/Glyphs.jsx'
 import {
   getFavorites,
   removeFavorite,
@@ -157,7 +157,7 @@ export default function Favoritas({ onOpenChat }) {
       <header className="practice-heading">
         <div className="practice-identity">
           <span className="practice-mark" aria-hidden="true">
-            <Bookmark size={32} />
+            <Bookmark illustrated size={32} />
           </span>
           <div>
             <p className="page-kicker">Minha coleção</p>
@@ -432,7 +432,7 @@ export default function Favoritas({ onOpenChat }) {
             <h2>Onde encontrar questões</h2>
             <Link to="/quiz/Matemática">
               <span>
-                <ListChecks />
+                <ListChecks illustrated />
               </span>
               <div>
                 Questões<small>Pratique por matéria</small>
@@ -441,7 +441,7 @@ export default function Favoritas({ onOpenChat }) {
             </Link>
             <Link to="/simulados">
               <span>
-                <ClipboardCheck />
+                <ClipboardCheck illustrated />
               </span>
               <div>
                 Simulados<small>Resolva uma prova</small>

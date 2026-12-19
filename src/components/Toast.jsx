@@ -1,7 +1,7 @@
 import React from 'react'
 import { useStudyMotion } from '../lib/motion.js'
 import { motion, AnimatePresence } from 'framer-motion'
-import { CheckCircle2, XCircle, Info, X } from 'lucide-react'
+import { CheckCircle2, XCircle, Info, X } from './Glyphs.jsx'
 
 const ToastContext = React.createContext(null)
 

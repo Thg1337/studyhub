@@ -11,7 +11,7 @@ import {
   BookOpen,
   ArrowUpRight,
   ShieldCheck,
-} from 'lucide-react'
+} from './Glyphs.jsx'
 import DockGlass from './DockGlass.jsx'
 import LoadBoundary from './LoadBoundary.jsx'
 import { askAI } from '../lib/ai.js'
@@ -110,7 +110,7 @@ function TutorStart({ context, onPick }) {
           ([Icon, label, prompt]) => (
             <button type="button" key={label} onClick={() => onPick(prompt)}>
               <span>
-                <Icon size={19} aria-hidden="true" />
+                <Icon illustrated size={19} aria-hidden="true" />
               </span>
               {label}
               <ArrowUpRight size={17} aria-hidden="true" />
@@ -288,7 +288,7 @@ export default function ChatAI({ open, onClose, context, returnFocusTo }) {
           >
             <header className="tutor-heading">
               <span className="practice-mark" aria-hidden="true">
-                <Sparkles size={24} />
+                <Sparkles illustrated size={24} />
               </span>
               <div>
                 <h2 id="studyhub-tutor-title">Tutor IA</h2>

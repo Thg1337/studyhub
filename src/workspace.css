@@ -608,7 +608,7 @@ button:not(:disabled):active,
   .home-report svg {
     transition: transform 180ms cubic-bezier(0.2, 0.7, 0.25, 1);
   }
-  .btn:hover svg.lucide-arrow-right,
+  .btn:hover svg[data-glyph='ArrowRight'],
   .home-report:hover svg {
     transform: translateX(3px);
   }
@@ -2088,6 +2088,32 @@ html.dark .app-page .explore-search.liquid-panel {
 }
 .library-card .topic-symbol {
   grid-area: symbol;
+}
+.workspace-shell
+  :is(
+    .topic-symbol,
+    .practice-mark,
+    .profile-links a span,
+    .saved-links a span,
+    .tutor-prompts span,
+    .track-next > span
+  ):has(> .subject-glyph) {
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.topic-symbol .subject-glyph,
+.practice-mark .subject-glyph,
+.profile-links a span .subject-glyph,
+.saved-links a span .subject-glyph,
+.tutor-prompts span .subject-glyph,
+.track-next > span .subject-glyph {
+  width: 96%;
+  height: 96%;
+}
+.profile-studio .account-panel-title > svg.subject-glyph {
+  background: transparent;
+  padding: 0;
 }
 .library-card .topic-arrow {
   grid-area: arrow;
@@ -3659,11 +3685,16 @@ html.dark .app-page .notebook-search.liquid-panel {
 .home-icon {
   display: grid;
   place-items: center;
-  background: var(--swatch);
+  width: 52px;
+  height: 52px;
+}
+.home-icon .subject-glyph {
   width: 49px;
   height: 49px;
-  border-radius: 16px;
-  color: #211c15;
+  filter: drop-shadow(0 3px 3px #100b2526);
+}
+.study-dock [aria-current='page'] .hub-glyph path:first-child:not(:only-child) {
+  opacity: 0.36;
 }
 .home-area {
   font: 600 10px monospace;

@@ -11,7 +11,7 @@ import {
   Undo2,
   HardDrive,
   SearchX,
-} from 'lucide-react'
+} from '../components/Glyphs.jsx'
 import DockGlass from '../components/DockGlass.jsx'
 import { useToast } from '../components/Toast.jsx'
 
@@ -139,7 +139,7 @@ export default function Caderno() {
       <header className="practice-heading">
         <div className="practice-identity">
           <span className="practice-mark" aria-hidden="true">
-            <NotebookPen size={32} />
+            <NotebookPen illustrated size={32} />
           </span>
           <div>
             <p className="page-kicker">Biblioteca pessoal</p>

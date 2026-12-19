@@ -17,7 +17,7 @@ import {
   Shuffle,
   Star,
   ChevronDown,
-} from 'lucide-react'
+} from '../components/Glyphs.jsx'
 import DockGlass from '../components/DockGlass.jsx'
 import {
   ClipboardList,
@@ -27,7 +27,7 @@ import {
   ArrowUpRight,
   FileText,
   ListChecks,
-} from 'lucide-react'
+} from '../components/Glyphs.jsx'
 import Skeleton from '../components/Skeleton.jsx'
 import CountUp from '../components/CountUp.jsx'
 import {
@@ -984,7 +984,7 @@ export default function Simulados({ onOpenChat }) {
       <header className="practice-heading">
         <div className="practice-identity">
           <span className="practice-mark" aria-hidden="true">
-            <ClipboardList size={32} />
+            <ClipboardList illustrated size={32} />
           </span>
           <div>
             <p className="page-kicker">Preparação para provas</p>
@@ -1100,7 +1100,7 @@ export default function Simulados({ onOpenChat }) {
                         }}
                       >
                         <span className="topic-symbol">
-                          <Icon size={23} aria-hidden="true" />
+                          <Icon illustrated size={23} aria-hidden="true" />
                         </span>
                         <span className="topic-title">
                           {examFormats[key].label}
@@ -1650,7 +1650,7 @@ export default function Simulados({ onOpenChat }) {
               <div className="exam-glass exam-summary" aria-live="polite">
                 <DockGlass />
                 <h2>
-                  <ClipboardList size={19} aria-hidden="true" />
+                  <ClipboardList illustrated size={19} aria-hidden="true" />
                   Resumo da prova
                 </h2>
                 <dl>

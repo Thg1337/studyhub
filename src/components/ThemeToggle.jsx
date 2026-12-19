@@ -1,5 +1,5 @@
 import React from 'react'
-import { Sun, Moon } from 'lucide-react'
+import { Sun, Moon } from './Glyphs.jsx'
 
 const ThemeContext = React.createContext(null)
 

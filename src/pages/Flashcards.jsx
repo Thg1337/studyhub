@@ -16,7 +16,7 @@ import {
   CalendarCheck,
   Clock3,
   Check,
-} from 'lucide-react'
+} from '../components/Glyphs.jsx'
 import { useSearchParams } from 'react-router-dom'
 import { askAI } from '../lib/ai.js'
 import {
@@ -270,7 +270,7 @@ export default function Flashcards() {
       <header className="practice-heading">
         <div className="practice-identity">
           <span className="practice-mark" aria-hidden="true">
-            <Layers size={32} />
+            <Layers illustrated size={32} />
           </span>
           <div>
             <p className="page-kicker">Revisão espaçada</p>
@@ -510,7 +510,7 @@ export default function Flashcards() {
           <section className="liquid-panel">
             <DockGlass />
             <h2>
-              <Sparkles size={21} /> Gerar com IA
+              <Sparkles illustrated size={21} /> Gerar com IA
             </h2>
             <label htmlFor="fc-subject">Assunto dos flashcards</label>
             <form onSubmit={generate} className="flex flex-col gap-3">

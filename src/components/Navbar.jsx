@@ -9,7 +9,7 @@ import {
   ArrowUpRight,
   UserRound,
   Sparkles,
-} from 'lucide-react'
+} from './Glyphs.jsx'
 import DockGlass from './DockGlass.jsx'
 import StudyIcon from './StudyIcon.jsx'
 import { useTheme } from './ThemeToggle.jsx'

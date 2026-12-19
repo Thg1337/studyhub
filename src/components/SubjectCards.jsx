@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, ArrowRight } from 'lucide-react'
+import { ArrowUpRight, ArrowRight } from './Glyphs.jsx'
 import StudyIcon from './StudyIcon.jsx'
 
 import { subjects } from '../lib/subjects.js'

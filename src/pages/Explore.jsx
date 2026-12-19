@@ -4,8 +4,9 @@ import { studySubjects, topicsForSubject } from '../lib/studySession.js'
 import { motion, AnimatePresence } from 'framer-motion'
 import DockGlass from '../components/DockGlass.jsx'
 import StudyIcon from '../components/StudyIcon.jsx'
+import { topicArt } from '../components/SubjectGlyph.jsx'
 import { subjects } from '../lib/subjects.js'
-import { ArrowUpRight, ArrowLeft, ArrowRight, Compass } from 'lucide-react'
+import { ArrowUpRight, ArrowLeft, ArrowRight, Compass } from '../components/Glyphs.jsx'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   Search,
@@ -17,7 +18,7 @@ import {
   BrainCircuit,
   Calculator,
   ListChecks,
-} from 'lucide-react'
+} from '../components/Glyphs.jsx'
 import Skeleton from '../components/Skeleton.jsx'
 import { useToast } from '../components/Toast.jsx'
 import { askAI } from '../lib/ai.js'
@@ -201,7 +202,7 @@ function SubjectLibrary({ selected, onSelect, onTopic }) {
               onClick={() => (selected ? onTopic(name) : onSelect(item))}
             >
               <span className="topic-symbol">
-                <StudyIcon name={info.icon} size={23} aria-hidden="true" />
+                <StudyIcon name={topicArt[name] || info.icon} size={44} aria-hidden="true" />
               </span>
               <ArrowUpRight
                 className="topic-arrow"
@@ -446,7 +447,7 @@ export default function Explore() {
       <header className="practice-heading">
         <div className="practice-identity">
           <span className="practice-mark" aria-hidden="true">
-            <Compass size={32} />
+            <Compass illustrated size={32} />
           </span>
           <div>
             <p className="page-kicker">Matérias e conteúdos</p>

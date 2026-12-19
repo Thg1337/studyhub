@@ -7,7 +7,7 @@ import {
   LayoutDashboard,
   CalendarDays,
   Flame,
-} from 'lucide-react'
+} from './Glyphs.jsx'
 import { Link } from 'react-router-dom'
 import DockGlass from './DockGlass.jsx'
 import StudyIcon from './StudyIcon.jsx'
@@ -79,7 +79,7 @@ export default function Hero() {
       <header className="practice-heading dashboard-welcome">
         <div className="practice-identity">
           <span className="practice-mark" aria-hidden="true">
-            <LayoutDashboard size={32} />
+            <LayoutDashboard illustrated size={32} />
           </span>
           <div>
             <p className="page-kicker">Início</p>

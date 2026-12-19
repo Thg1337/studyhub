@@ -11,7 +11,7 @@ import {
   Trash2,
   Undo2,
   X,
-} from 'lucide-react'
+} from './Glyphs.jsx'
 
 import DockGlass from './DockGlass.jsx'
 
@@ -224,7 +224,7 @@ export default function Scratchpad({ open, onClose }) {
           onKeyDown={moveWithKeys}
         >
           <span className="practice-mark">
-            <Pencil size={20} />
+            <Pencil illustrated size={20} />
           </span>
           Rascunho
           <GripVertical size={17} aria-hidden="true" />

@@ -14,7 +14,7 @@ import {
   Compass,
   BookOpen,
   ListChecks,
-} from 'lucide-react'
+} from '../components/Glyphs.jsx'
 import {
   getDashboard,
   getProgress,
@@ -140,7 +140,7 @@ export default function Progresso() {
       <header className="practice-heading">
         <div className="practice-identity">
           <span className="practice-mark" aria-hidden="true">
-            <ChartNoAxesCombined size={34} />
+            <ChartNoAxesCombined illustrated size={34} />
           </span>
           <div>
             <p className="page-kicker">Meu progresso</p>
@@ -158,7 +158,7 @@ export default function Progresso() {
       >
         <DockGlass />
         <span aria-hidden="true">
-          <Compass size={25} />
+          <Compass illustrated size={25} />
         </span>
         <div>
           <h2 id="next-study-title">Próxima atividade</h2>

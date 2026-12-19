@@ -4,7 +4,7 @@ import { useStudyMotion } from '../lib/motion.js'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
-import { Sparkles, Loader2, CheckCircle2, XCircle, RotateCcw, Star } from 'lucide-react'
+import { Sparkles, Loader2, CheckCircle2, XCircle, RotateCcw, Star } from '../components/Glyphs.jsx'
 import { toggleFavorite, isFavorite, updateFavoriteAnswer } from '../lib/favorites.js'
 import { getReviewInterval, recordResult } from '../lib/spaced.js'
 import { recordStudy, recordAnswer, getProgress, todayCount } from '../lib/progress.js'
@@ -14,9 +14,12 @@ import { loadTopicQuestions, studySubjects, topicsForSubject } from '../lib/stud
 import { clearQuizDraft, missedQuestions, quizDraftKind, readQuizDrafts, reviewQuestions, saveQuizDraft } from '../lib/studyDraft.js'
 import { useToast } from '../components/Toast.jsx'
 import DockGlass from '../components/DockGlass.jsx'
-import { ArrowUpRight, BookOpen, ChartColumn, Calculator, FunctionSquare, Percent, Shapes, Target, NotebookPen } from 'lucide-react'
+import { ArrowUpRight, Target, NotebookPen } from '../components/Glyphs.jsx'
+import { topicArt } from '../components/SubjectGlyph.jsx'
 import Skeleton from '../components/Skeleton.jsx'
 import { dominantStudySubject, normalizeStudySubject, subjectIdentity } from '../lib/subjectIdentity.js'
+import { subjects } from '../lib/subjects.js'
+import StudyIcon from '../components/StudyIcon.jsx'
 import { QuestionImageDialog, QuestionImageNotice, QuestionOption, QuestionOptionZoom, QuestionSource, QuestionStem } from '../components/QuestionContent.jsx'
 import { buildQuestionContext } from '../lib/questionContext.js'
 import useModalFocus from '../lib/useModalFocus.js'
@@ -25,12 +28,6 @@ const AIResponse = React.lazy(() => import('../components/AIResponse.jsx'))
 const STUDY_TARGETS = ['erros', 'treino', 'revisao', 'gerar']
 const RESUME_ACTIONS = ['continuar', 'continuar-pratica', 'continuar-revisao']
 
-const mathIcons = {
-  'Porcentagem e proporcionalidade': Percent,
-  'Geometria': Shapes,
-  'Probabilidade e estatística': ChartColumn,
-  'Funções': FunctionSquare,
-}
 
 function cancelExplanations(requests) {
   for (const request of requests.values()) request.abort()
@@ -407,7 +404,7 @@ export default function Quiz({ onOpenChat }) {
     <main className={`app-page question-studio ${mode === 'config' ? 'studio-home' : 'studio-session'}`}>
       <header className="practice-heading">
         <div className="practice-identity">
-          <span className="practice-mark" aria-hidden="true">{activeIdentity?.mark || '?'}</span>
+          <span className="practice-mark" aria-hidden="true"><StudyIcon name={subjects.find(item => item.name === discipline)?.icon || 'questions'} size={42} /></span>
           <div>
             <p className="page-kicker">Banco de questões</p>
             <h1>{activeIdentity ? discipline : 'Prática para o ENEM'}</h1>
@@ -443,10 +440,9 @@ export default function Quiz({ onOpenChat }) {
                 {examTopics.length > 0 && <p className="topic-intro">Escolha um assunto para começar. Você recebe a correção após cada resposta.</p>}
                 <div className="topic-list">
                   {examTopics.map((item,index) => {
-                    const Icon = discipline === 'Matemática' ? mathIcons[item.name] || Calculator : BookOpen
                     return <button key={item.name} onClick={() => confirmReplacement('practice', () => startTopic(item))}
                       className="topic-action">
-                      <span className="topic-symbol" aria-hidden="true"><Icon size={23}/></span>
+                      <span className="topic-symbol" aria-hidden="true"><StudyIcon name={topicArt[item.name] || 'document'} size={44}/></span>
                       <span className="topic-number" aria-hidden="true">{String(index+1).padStart(2,'0')}</span>
                       <span className="topic-title">{item.name}</span>
                       <span className="topic-count">{item.count} {item.count === 1 ? 'questão' : 'questões'}</span>

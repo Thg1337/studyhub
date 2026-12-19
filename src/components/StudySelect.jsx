@@ -1,7 +1,7 @@
 import React from 'react'
 import { subjectIdentity } from '../lib/subjectIdentity.js'
 import { Select } from '@base-ui/react/select'
-import { Check, ChevronsUpDown } from 'lucide-react'
+import { Check, ChevronsUpDown } from './Glyphs.jsx'
 
 export default function StudySelect({
   id,
