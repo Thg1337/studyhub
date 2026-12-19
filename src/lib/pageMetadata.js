@@ -20,6 +20,12 @@ const staticPages = {
     description: 'Pratique com questões do ENEM, Fuvest, Unicamp, FGV e UFRN por prova e ano, com imagens e gabaritos.',
     file: 'simulados.html'
   },
+  '/caderno': {
+    title: 'Caderno | StudyHub',
+    description: 'Crie, organize e consulte suas anotações de estudo neste navegador.',
+    file: 'caderno.html',
+    noindex: true
+  },
   '/flashcards': {
     title: 'Flashcards para o ENEM | StudyHub',
     description: 'Crie flashcards para revisar o conteúdo do ENEM no seu ritmo com repetição espaçada.',

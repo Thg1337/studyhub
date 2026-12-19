@@ -6,6 +6,10 @@ test('serves route-specific metadata before JavaScript and returns an actual 404
   expect(await direct.text()).toContain('<title>Explore um assunto | StudyHub</title>')
   expect(await direct.text()).toContain('property="og:title" content="Explore um assunto | StudyHub"')
 
+  const notebook = await request.get('/caderno')
+  expect(notebook.status()).toBe(200)
+  expect(await notebook.text()).toContain('<title>Caderno | StudyHub</title>')
+
   const practice = await request.get('/quiz/Matem%C3%A1tica')
   expect(practice.status()).toBe(200)
   expect(await practice.text()).toContain('<title>Prática de Matemática para o ENEM | StudyHub</title>')

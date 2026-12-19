@@ -15,6 +15,7 @@
     { "src": "^/$", "dest": "/index.html" },
     { "src": "^/explore/?$", "caseSensitive": false, "dest": "/explore.html" },
     { "src": "^/simulados/?$", "caseSensitive": false, "dest": "/simulados.html" },
+    { "src": "^/caderno/?$", "caseSensitive": false, "dest": "/caderno.html" },
     { "src": "^/flashcards/?$", "caseSensitive": false, "dest": "/flashcards.html" },
     { "src": "^/favoritas/?$", "caseSensitive": false, "dest": "/favoritas.html" },
     { "src": "^/progresso/?$", "caseSensitive": false, "dest": "/progresso.html" },
