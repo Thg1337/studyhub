@@ -4575,3 +4575,26 @@ html.dark .scratchpad-panel[role='dialog'] {
     height: 19px;
   }
 }
+
+/* The glass stays transparent without a white painted rim. */
+@media (prefers-reduced-transparency: no-preference) {
+  .study-dock {
+    border-color: color-mix(in srgb, var(--fg) 22%, transparent);
+    box-shadow:
+      0 12px 32px #00000026,
+      0 2px 7px #0000001c;
+  }
+  .study-dock::before {
+    box-shadow: none;
+  }
+  .study-dock .dock-lens.is-ready {
+    opacity: 0.08;
+  }
+  .app-page .liquid-panel,
+  .scratchpad-panel[role='dialog'],
+  .tutor-window[role='dialog'] {
+    box-shadow:
+      0 10px 28px #00000018,
+      inset 0 1px color-mix(in srgb, var(--fg) 7%, transparent);
+  }
+}
