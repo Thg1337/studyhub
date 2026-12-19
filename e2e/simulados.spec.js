@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { mockEnemQuestions } from './vestibular-fixtures.js'
 
 test('preserva o tempo ao revisitar e recarregar e pede confirmação se houver questões em branco', async ({ page }) => {
   await page.clock.install()
@@ -38,8 +39,9 @@ test('preserva o tempo ao revisitar e recarregar e pede confirmação se houver 
   await expect(page.getByText('Acertos · Em branco: 2')).toBeVisible()
 })
 
-test('oferece os cadernos completos e a seleção recente sem depender da API', async ({ page }) => {
+test('oferece cadernos completos e carrega edição recente pelo acervo próprio', async ({ page }) => {
   await page.route('https://api.enem.dev/**', (route) => route.abort())
+  await mockEnemQuestions(page, [136,137,138,139,140].map((index) => ({ index, discipline: 'matematica', context: `Questão completa do acervo ${index}`, files: [], alternatives: ['Correta','Segunda','Terceira','Quarta','Quinta'].map((text, i) => ({ text, isCorrect: i === 0 })) })), 2026)
   await page.goto('/simulados')
   await expect(page.getByRole('link', { name: '1º dia, caderno do ENEM 2026' })).toHaveAttribute('href', /2026_PV_impresso_D1_CD1\.pdf$/)
   await expect(page.getByRole('link', { name: 'Gabarito do 2º dia do ENEM 2026' })).toHaveAttribute('href', /2026_GB_impresso_D2_CD7\.pdf$/)
@@ -48,10 +50,11 @@ test('oferece os cadernos completos e a seleção recente sem depender da API', 
   await page.getByRole('button', { name: 'Voltar', exact: true }).click()
   await page.getByRole('button', { name: /Personalizado.*Tempo flexível/ }).click()
   await page.getByRole('button', { name: 'Misturar anos', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Ano do ENEM' }).selectOption('2026')
+  await page.getByRole('combobox', { name: 'Ano do ENEM' }).click()
+  await page.getByRole('option', { name: '2026', exact: true }).click()
   await page.getByRole('button', { name: 'Carregar prova' }).click()
-  await expect(page.getByText('Questão 1 de 5 · Matemática · ENEM 2026 · Adaptada')).toBeVisible()
-  await expect(page.getByRole('status').filter({ hasText: 'inclui questões adaptadas' })).toBeVisible()
+  await expect(page.getByText(/Questão 1 de 5 · Matemática · ENEM 2026/)).toBeVisible()
+  await expect(page.getByText(/^Questão completa do acervo \d+$/)).toBeVisible()
 })
 
 test('retoma o simulado após fechar a aba e reabre o gabarito concluído sem contar respostas de novo', async ({ page, context }) => {
@@ -94,4 +97,17 @@ test('retoma o simulado após fechar a aba e reabre o gabarito concluído sem co
   await resumed.getByText('Questão 2 · Matemática · Incorreta').click()
   await expect(resumed.getByText(/Sua resposta: B · Gabarito: A/)).toBeVisible()
   expect(await resumed.evaluate(() => JSON.parse(localStorage.getItem('studyhub_study_events')).length)).toBe(2)
+})
+
+test('o resumo acompanha o formato, a quantidade e o cronômetro', async ({page}) => {
+  await page.goto('/simulados')
+  await page.getByRole('button', {name:/180 questões.*10h30/}).click()
+  const summary = page.locator('.exam-summary')
+  await expect(summary.getByText('180', {exact:true})).toBeVisible()
+  await expect(summary).toContainText('10h30')
+  await page.getByRole('button', {name:'Personalizado', exact:true}).click()
+  await page.getByRole('button', {name:'30', exact:true}).click()
+  await expect(summary.getByText('30',{exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'3 min por questão'}).click()
+  await expect(summary).toContainText('Livre')
 })

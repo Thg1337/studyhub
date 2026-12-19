@@ -1,4 +1,4 @@
-import { fetchEnemPage, normalizeEnemQuestion } from './enemBank.js'
+import { loadVestibularEnemYear } from './vestibularBank.js'
 import { recentQuestions } from './recentEnem.js'
 import { validateQuestion } from './quizValidation.js'
 export { DRAFT_KEY, readQuizDraft, reviewQuestions, missedQuestions } from './studyDraft.js'
@@ -56,21 +56,29 @@ export const topicsForSubject = (subject) => {
   })
 }
 
-async function loadQuestionGroup(topic, { year, offset, indices }, signal) {
-  const { questions } = await fetchEnemPage(year, offset, { signal })
+async function loadQuestionGroup(topic, { year, indices }, signal) {
+  const questions = await loadVestibularEnemYear(year, 'ingles', signal)
   return indices.flatMap((index) => {
-    // A curadoria usa os números do caderno. O banco tem itens com área divergente.
-    const item = normalizeEnemQuestion(questions.find((question) => question.index === index && !question.language), year)
+    // A curadoria usa o número original do caderno, nunca o ID do provedor.
+    const item = questions.find((question) => question.questionNumber === index && (!question.language || question.language === 'ingles'))
     if (!validateQuestion(item)) return []
-    return [{ ...item, id: `sim-${item.id}`, topic: topic.name, subject: topic.subject, source: 'simulado' }]
+    return [{ ...item, topic: topic.name, subject: topic.subject, source: 'simulado' }]
   })
 }
 
 export async function loadTopicQuestions(topic, { signal } = {}) {
   const groups = await Promise.allSettled(topic.sources.map((source) => loadQuestionGroup(topic, source, signal)))
   signal?.throwIfAborted()
-  const items = groups.flatMap((group) => group.status === 'fulfilled' ? group.value : [])
-  const recent = (topic.recent || []).map((item) => ({ ...item, id: `sim-${item.id}`, source: 'simulado' }))
+  const items = [...new Map(groups.flatMap((group) => group.status === 'fulfilled' ? group.value : [])
+    .map((item) => [item.id, item])).values()]
+  // Prefere a questão completa do provedor à adaptação local do mesmo caderno.
+  const seen = new Set(items.map((item) => `${item.year}:${item.questionNumber}:${item.language || ''}`))
+  const recent = (topic.recent || []).flatMap((item) => {
+    const identity = `${item.year}:${item.questionNumber}:${item.language || ''}`
+    if (seen.has(identity)) return []
+    seen.add(identity)
+    return [{ ...item, id: item.id.startsWith('sim-') ? item.id : `sim-${item.id}`, source: 'simulado' }]
+  })
   if (!items.length && !recent.length) {
     const failed = groups.find((group) => group.status === 'rejected')
     throw failed?.reason || new Error('Nenhuma questão deste treino está disponível. Tente outro assunto.')

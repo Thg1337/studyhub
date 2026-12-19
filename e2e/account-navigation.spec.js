@@ -77,7 +77,7 @@ test('cadastro pede senha e confirma o e-mail antes de abrir Minha conta', async
   await page.getByLabel('Código recebido por e-mail').fill('123456')
   await page.getByRole('button', { name: 'Confirmar código' }).click()
   await expect(page.getByRole('heading', { name: 'Minha conta' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Plano e assinatura' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Acesso gratuito' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Acesso e segurança' })).toBeVisible()
 })
 

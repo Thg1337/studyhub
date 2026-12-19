@@ -1,0 +1,550 @@
+{
+  "catalogDate": "2026-12-10T17:41:01.529Z",
+  "cors": "*",
+  "examsChecked": 100,
+  "examFailures": [],
+  "questionsChecked": 7959,
+  "simuladoQuestions": 7824,
+  "questionsWithImages": 1954,
+  "assetLinks": 3231,
+  "uniqueAssetUrls": 3219,
+  "subjectsFilled": 0,
+  "topicsFilled": 0,
+  "undefinedArea": 3608,
+  "bySource": {
+    "fgv": 720,
+    "unicamp": 504,
+    "inep": 555,
+    "fuvest": 3104,
+    "enem.dev": 2764,
+    "ufrn": 312
+  },
+  "dataIssues": [],
+  "imagesSampled": 72,
+  "imagesPassed": 72,
+  "imageFailures": [],
+  "imageSamples": [
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/74/e7f64fcf4dc47d05c408f80a37f56fba0a82623855c2c753cf07d0e68ea9e2.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 48714
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/7f/da9c4ef23763e77231a5bf4f8fba71abdf2ed18d57fa260363316b169f0be6.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 92268
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/1f/9346a680a769b265927c8240a7f740d8840941b88217d3c4d314116053dd11.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 46142
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/3e/6a9fd2f57199945368751968fbb7ba102d488069d2a477cccf10d481f00f85.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 188616
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/df/79732b060d59a531a9a7fa44be294e230a75fb83ac2ceaabd3bb6e06796c13.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 40122
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/a4/dbc1657dbc3bad5ef21d01e6df17e7768153df42fd23ca39a8683e94c2c21d.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 64334
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/c4/4cc4fc5c575a0639f8f9e95a8161a29487f507124220d1f1adc8a85e91e62a.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 27660
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/41/f4520a88172b4829eecd264565257dcc1ecb86601fa3363d1b4412579f484e.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 41258
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/1c/a889e8c5310b9c86d7eec3f06772fccb84d6ac8ec5f7a28c6b8dcb8fe6ef85.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 18300
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/21/2ca469eec4d95104de5d797c8b2479cadf53e34e1d56067c40d1e1de5c0916.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 31664
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/21/af6be202f8820910916fba12c2268717ff132e4c2f400560be7474d076d033.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 52696
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/d3/0bff0b32fbffbca99f637f2ccb9d2dca0bf4636e04795e900da4649d98c082.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 42080
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/7c/90810e602332a5c744636c012b2019b199fee531e22860ffc770b1b34855bd.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 31094
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/a8/d3e42f16d99e8176e25da7d9a15f95ab13893c75745f19383f91265d910236.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 55000
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/01/f590b2d58f41fe609dfc31f2b10945b5ea39f03fbebb8f2e21270ddcdfe17c.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 34298
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/09/1a2d505b07dd09dcb1085b4c7ab09e31ee756d34881b5eb8196b132c42aecf.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 20434
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/b8/8070acb99e00be7348e6e9d095eea0b3b32e1bc70b793d9d300e6d442d3ec5.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 5890
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/7f/42771f2e515e15a149b106fc4f2f2da646cc3ca3bc298842ff8f3936775812.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 5738
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/1a/feeed3c5b12e701bd2d140f8e5c30f30ac1c3c0c53e4dc9df08a3cf7a5413c.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 5312
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/4f/f6c21305155119e95d87c6a45682a281765a533e573b4593fe4ff01722bf82.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 5514
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/1f/96e88b293a9cd08e7ff3bdc4073a83e1fbe3218a18a4f4c4fba9cd4b2febf2.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 4312
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/2c/fdb03355e214856e7d63fae588daf50a9b2d38ef3c1967903e915629ba136c.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 4642
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/ea/d1caa12704cf76b2a25700d705c8812046ef2bb2e30e1d61afd551dae23672.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 5190
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/cb/e05885754ded8a765adfd8193345f6459ec2207f19526ba6f47a9e7e7c9913.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 7094
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/b6/335f725407db0160fd1ebb98f112a177080209cad3daaa5f195d79f700c0b7.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 179068
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/14/f3fbc4d418fe5efaf52815071f0f7937b2e1a017c7d2250a85fa74527a7a9a.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 121850
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/79/7386b0e5cf8b3c24dc5aaadfec0f950f941c51a4801abbb038603a6adb85c9.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 27102
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/9b/36a619f15bfa6cbc208a2638ccb413583e503b4c63e77505504997788abf60.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 32824
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/7a/1051642c0eea30dcb60ae49b26c1f4c21b1039f45880d38d1c8913c4a17e9c.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 98972
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/06/c9b7cfc3b1564e17664b819d8a1861a75d595878c773b5bb98f10be500e252.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 110414
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/87/c49ea92548bcf566a2382eaa6bb4e54171315e0f39e8525c51b7d592182782.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 52110
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/4b/3a437f7f98290ccf1373888802b5b10174de1a8a2e480811d3b99e0d1dc2e9.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 62532
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/77/4f4f16f2f30cdac3d92b1727f3459f0d9ac08020e52aad865c39a65c734200.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 62938
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/2d/7a430ceb4d9948b4e1c0165ddc1a05f11a3259b2bda29560bd4a8d5df8f9f4.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 45410
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/fa/482d5d78cf5670268de3a44f9ae363f6fab32d953fa5ed43dc13cc71e6092c.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 52442
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/98/e1edb880c120100568a2f3a9b2dc8633dd110d6d3ce2b9cce683127172326e.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 77228
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/ea/5599ae6ce5c35effdf58985f9a8306ab630b27c1f14e4e4e2e0193e0e0f651.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 13972
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/4e/9f93e5576ce67ca871fca6e9e41eb0a81092e1349b6f79b7a6324b6182183d.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 9408
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/2c/7e7753a62b61a8cf2e8f67467d914b478db31b3069682c7edf8b39b2bf0e2d.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 9390
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/aa/2f61bb09f22e8489d9b8eec17d312c6463cd9636b13496c7319a46c31c5cf5.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 9254
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/76/ec366873c805dff105099079056a36306c781c81bbad1d27df98cf4fd02df5.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 8770
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/03/9518f15a9772ccd263c449eeb51195d24912fa6bc376aea7cd8e54195aa87a.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 9320
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/6f/5ad41ecda74b9e0318f0fae5d0e746c5b7bc98f24404674bc0340b0b649ac6.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 124714
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/d3/d57dfc8f0d4edacfd6640842230bb703f2ea8ebcc5ad435a6c259b96ff9cce.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 47608
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/3e/977ae235b7becaa576ac45988481c60167627b6dbc0773233b8fb378b5bde9.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 35708
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/ce/afbd348af57f12b80c83d89c5d80e13f7f2523bc5eff699f9c47d726b4fe18.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 32060
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/63/76300ed082b17dbd0a9cc69a575d439593ad05517fb8542206d91f3a751040.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 33174
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/d2/55130dd69e541d0c354d6dff4e538686c1637cc7ce8cc5be7ec79cdc15e25b.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 130170
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/ff/319f12cef651d6bba61fd19f50a18fc7b04fec66bed364b47e9c6fc2edc672.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 149610
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/26/106507b5672ec311bc790b0164f294e0fb68f66af9479d21309df0b91a24dc.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 30840
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/b7/16b3edcc17ffed0ece93fe30badb2592f52a421df06507e8e5d55549775679.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 90954
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/0f/74f82bc073c7b7bd41e20658948d0e34e8cb68b25c19e0cf867422ecf5e01e.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 40460
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/e9/165122ce8b097dd2fdcc8e1a0fe352c9af680b2a44b2e5100bdc8b9d6edf3f.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 21608
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/76/7f81268c171cad8e75c12dafc7f72fa58ce2af9007db3553d9d96240c98be1.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 10126
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/0e/b109e35e523dd3c8b475a7af1bc89cf50d3bdf012a79be26845a7f9501e8dc.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 170668
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/f1/eeab5f509ef0bd42cb979ed6cd093a8434b39a7dcdb8f2d7f58176946075bb.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 19256
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/a2/8c79228d191c399c2cec9887881fb0630767591a40e39f595fde599d7a8a76.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 127124
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/30/f8f17f00a3e178304555f9b22f3f60d8a66fc30a10fa7e0596139484b27745.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 101602
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/ce/812c1906551a8dd36691a2fa76fb5eb535525f671a7599a4534811b56f963a.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 51670
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/60/1ca14426df32a2fcd8dee18dd4cada0dfbe0db664f4c0634a6d512f70cb81d.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 40814
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/39/e707a12adbd3039141bcb05a2057558df4629ee7da7022ee47bb38dfd15e7c.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 185772
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/01/19f51ac10bc17e7ac2ae6b60f79ed911944d007d94726cd48bd8873170699c.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 195292
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/8a/cef4018694b070a1ca6cd070f34d176a22cbc7a0cde5d5dcfafcaf63d6ba12.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 179414
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/bb/6d3818e6aee89cccecc68a3e8ef9de6b098d705480718d08d86ffa8705ca70.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 209208
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/ac/d40217f27112d1600e4222d0d98ec28cde0d05e26ae5dd92bbdc14f1c8db53.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 133748
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/b4/f49f966661a07bad60028e88866ad8dfb35ac6d1bb8567b24c2e0e69f9bf08.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 246924
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/23/e9fcf9fd021e55e1299e411805d41ae9b8d1294cebb7cdc9191151145b6360.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 176982
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/6a/e2b31690251b9bcc58f7c6a057ac31f733d56ee6b05f92246dd9566b187ad9.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 155068
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/0b/89a86d1e36681df926c1f8d831b8ea860d2de50e883198d3e6a4b490aa631f.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 124466
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/fe/7a60aca36f849c7d0568714b0e401946c78e9c926ab815148237b9720a9e4f.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 119618
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/b5/ee2176f2c302eecdee2ff0edc0eade291c11ea073478380e07ba48ec6c95c6.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 172084
+    },
+    {
+      "url": "https://thg1337.github.io/API-VESTIBULAR/assets/19/d1e0d7f6c1987be43f5a4e1331f67537b224c7dbd27432f244d2cb3c484215.webp",
+      "ok": true,
+      "type": "image/webp",
+      "bytes": 122244
+    }
+  ],
+  "areas": {
+    "matematica": 957,
+    "linguagens": 1298,
+    "humanas": 1194,
+    "indefinida": 3608,
+    "natureza": 902
+  },
+  "sampleImageQuestion": {
+    "id": 10163,
+    "externalId": "unicamp:2027:17",
+    "examId": 196,
+    "number": 17,
+    "area": "indefinida",
+    "subject": null,
+    "topic": null,
+    "language": null,
+    "statementHtml": "<p>Considere a matriz A(x) dada a seguir, em que x é um número real. Você que é fã do Vestibular Unicamp deve se lembrar dela: foi assunto da questão 7 da prova de matemática da segunda fase do Vestibular Unicamp de 1987. A opção que melhor representa o gráfico de y = det(A(x)) é</p>\n",
+    "statementText": "Considere a matriz A(x) dada a seguir, em que x é um número real. Você que é fã do Vestibular Unicamp deve se lembrar dela: foi assunto da questão 7 da prova de matemática da segunda fase do Vestibular Unicamp de 1987. A opção que melhor representa o gráfico de y = det(A(x)) é",
+    "answer": "B",
+    "status": "ok",
+    "hasImage": true,
+    "answerVerified": true,
+    "questionType": "multipla_escolha",
+    "simulado": true,
+    "sharedContext": null,
+    "alternatives": [
+      {
+        "letter": "A",
+        "text": "./assets/b8/8070acb99e00be7348e6e9d095eea0b3b32e1bc70b793d9d300e6d442d3ec5.webp",
+        "isCorrect": false
+      },
+      {
+        "letter": "B",
+        "text": "./assets/7f/42771f2e515e15a149b106fc4f2f2da646cc3ca3bc298842ff8f3936775812.webp",
+        "isCorrect": true
+      },
+      {
+        "letter": "C",
+        "text": "./assets/1a/feeed3c5b12e701bd2d140f8e5c30f30ac1c3c0c53e4dc9df08a3cf7a5413c.webp",
+        "isCorrect": false
+      },
+      {
+        "letter": "D",
+        "text": "./assets/4f/f6c21305155119e95d87c6a45682a281765a533e573b4593fe4ff01722bf82.webp",
+        "isCorrect": false
+      }
+    ],
+    "assets": [
+      {
+        "url": "./assets/b8/8070acb99e00be7348e6e9d095eea0b3b32e1bc70b793d9d300e6d442d3ec5.webp",
+        "altText": "Unicamp 17 alternativa (recorte)",
+        "alternativeLetter": "A",
+        "width": 1145,
+        "height": 656,
+        "bytes": 5890
+      },
+      {
+        "url": "./assets/7f/42771f2e515e15a149b106fc4f2f2da646cc3ca3bc298842ff8f3936775812.webp",
+        "altText": "Unicamp 17 alternativa (recorte)",
+        "alternativeLetter": "B",
+        "width": 1143,
+        "height": 653,
+        "bytes": 5738
+      },
+      {
+        "url": "./assets/1a/feeed3c5b12e701bd2d140f8e5c30f30ac1c3c0c53e4dc9df08a3cf7a5413c.webp",
+        "altText": "Unicamp 17 alternativa (recorte)",
+        "alternativeLetter": "C",
+        "width": 1147,
+        "height": 651,
+        "bytes": 5312
+      },
+      {
+        "url": "./assets/4f/f6c21305155119e95d87c6a45682a281765a533e573b4593fe4ff01722bf82.webp",
+        "altText": "Unicamp 17 alternativa (recorte)",
+        "alternativeLetter": "D",
+        "width": 1143,
+        "height": 646,
+        "bytes": 5514
+      },
+      {
+        "url": "./assets/1f/96e88b293a9cd08e7ff3bdc4073a83e1fbe3218a18a4f4c4fba9cd4b2febf2.webp",
+        "altText": "Unicamp 2027 questão 17 (figura do enunciado)",
+        "alternativeLetter": null,
+        "width": 614,
+        "height": 230,
+        "bytes": 4312
+      }
+    ]
+  }
+}

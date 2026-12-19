@@ -73,6 +73,15 @@ function optionalText(item, key, max, output) {
   if (item[key] !== undefined) output[key] = text(item[key], max)
 }
 
+function optionalNullableText(item, key, max, output) {
+  if (item[key] !== undefined) output[key] = item[key] === null ? null : text(item[key], max)
+}
+
+function optionalIdentifier(item, key, output) {
+  if (item[key] === undefined) return
+  output[key] = Number.isSafeInteger(item[key]) && item[key] >= 0 ? item[key] : text(item[key], 200, true)
+}
+
 function optionalListOfText(item, key, output, maxLength = 2048) {
   if (item[key] === undefined) return
   if (!Array.isArray(item[key]) || item[key].length > 20) throw new Error('Imagens inválidas no arquivo.')
@@ -93,7 +102,7 @@ function normalizeQuestion(item, scheduled = false) {
     throw new Error('Origem de questão inválida no arquivo.')
   }
   const result = { id: text(item.id, 200, true), source }
-  optionalText(item, 'topic', 4000, result)
+  optionalNullableText(item, 'topic', 4000, result)
   if (source === 'flashcard') {
     result.front = text(item.front, MAX_CARD_FRONT, true)
     result.back = text(item.back, MAX_CARD_BACK, true)
@@ -103,9 +112,20 @@ function normalizeQuestion(item, scheduled = false) {
     result.opts = item.opts.map((option) => text(option, 4000, true))
     if (!Number.isInteger(item.correct) || item.correct < 0 || item.correct >= result.opts.length) throw new Error('Gabarito inválido no arquivo.')
     result.correct = item.correct
-    optionalText(item, 'subject', 120, result)
+    optionalNullableText(item, 'subject', 120, result)
     optionalText(item, 'area', 120, result)
+    optionalNullableText(item, 'discipline', 80, result)
     optionalText(item, 'explain', 10000, result)
+    optionalText(item, 'examSource', 80, result)
+    optionalText(item, 'institution', 200, result)
+    optionalIdentifier(item, 'examId', result)
+    optionalText(item, 'legacyEnemId', 200, result)
+    optionalNullableText(item, 'sharedContext', 20000, result)
+    optionalIdentifier(item, 'sourceQuestionId', result)
+    if (item.day !== undefined) {
+      if (item.day !== null && (!Number.isSafeInteger(item.day) || item.day < 1)) throw new Error('Dia de prova inválido no arquivo.')
+      result.day = item.day
+    }
     optionalListOfText(item, 'files', result)
     optionalListOfText(item, 'altFiles', result)
     optionalListOfText(item, 'fileAlts', result, 4000)
@@ -123,7 +143,7 @@ function normalizeQuestion(item, scheduled = false) {
     if (item.language !== undefined) {
       result.language = item.language === null ? null : text(item.language, 60, true)
     }
-    if (!result.q.trim() && ![...(result.files || []), ...(result.altFiles || [])].some(Boolean)) {
+    if (!result.q.trim() && !result.sharedContext?.trim() && ![...(result.files || []), ...(result.altFiles || [])].some(Boolean)) {
       throw new Error('Questão sem conteúdo no arquivo.')
     }
     if (item.userAnswer !== undefined) {

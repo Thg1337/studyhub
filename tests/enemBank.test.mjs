@@ -3,7 +3,6 @@ import test from 'node:test'
 import { examFormats, loadExamYear, normalizeEnemQuestion } from '../src/lib/enemBank.js'
 import { migrateExamReviewIds, readExamDraft, saveExamDraft, saveExamTimer } from '../src/lib/examStorage.js'
 import { recentQuestions } from '../src/lib/recentEnem.js'
-import { loadTopicQuestions, topicsForSubject } from '../src/lib/studySession.js'
 import { validateQuestion } from '../src/lib/quizValidation.js'
 
 const item = (questionNumber, language = null) => ({
@@ -42,21 +41,6 @@ test('pede o idioma ao banco e mantém as variantes em caches independentes', as
   assert.deepEqual(spanish.map(({ id }) => id), ['2021-1-espanhol', '2021-6', '2021-7'])
   assert.deepEqual(await loadExamYear('2021', 'ingles'), english)
   assert.deepEqual(requests, [['ingles', '0'], ['ingles', '50'], ['espanhol', '0'], ['espanhol', '50']])
-})
-
-test('treino curado usa resultados parciais e cai para a seleção local quando o banco falha', async (t) => {
-  t.mock.method(globalThis, 'fetch', async (url) => {
-    if (url.includes('/2023/') && url.includes('offset=95')) return Response.json({ questions: [item(122)] })
-    return new Response(null, { status: 404 })
-  })
-
-  const thermal = topicsForSubject('Física').find((topic) => topic.name === 'Termologia')
-  assert.deepEqual((await loadTopicQuestions(thermal)).map(({ id }) => id), ['sim-2023-122'])
-
-  const geometry = topicsForSubject('Matemática').find((topic) => topic.name === 'Geometria')
-  const fallback = await loadTopicQuestions(geometry)
-  assert.equal(fallback.length, 3)
-  assert.ok(fallback.every((question) => question.adapted && question.sourceUrl.includes('download.inep.gov.br')))
 })
 
 test('mantém as durações de prova e confere os gabaritos da seleção com o caderno azul do Inep', () => {

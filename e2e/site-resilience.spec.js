@@ -14,7 +14,7 @@ test('serves route-specific metadata before JavaScript and returns an actual 404
   expect(missing.status()).toBe(404)
   await expect(page.getByRole('heading', { name: 'Página não encontrada' })).toBeVisible()
   await page.getByRole('link', { name: 'Voltar ao início' }).click()
-  await expect(page.getByRole('heading', { name: /^Estude uma matéria/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Seu espaço de estudo/ })).toBeVisible()
 })
 
 test('keeps navigation available after a route chunk fails and recovers on reload', async ({ page }) => {
@@ -22,7 +22,6 @@ test('keeps navigation available after a route chunk fails and recovers on reloa
   await page.route(progressChunk, (route) => route.abort())
   await page.goto('/')
   const navigation = page.getByRole('navigation', { name: 'Navegação principal' })
-  await navigation.getByText('Meu estudo', { exact: true }).click()
   await navigation.getByRole('link', { name: 'Meu progresso' }).click()
   await expect(page.getByRole('heading', { name: 'A página não carregou' })).toBeVisible()
   await expect(navigation).toBeVisible()
@@ -35,8 +34,8 @@ test('study actions stay inside the subject card on desktop and mobile', async (
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/')
-    const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Matemática' }) })
-    const practice = card.getByRole('link', { name: 'Praticar Matemática' })
+    const card = page.getByRole('link', { name: 'Praticar Matemática', exact: true })
+    const practice = card
     const cardBox = await card.boundingBox()
     const practiceBox = await practice.boundingBox()
     expect(practiceBox.y + practiceBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height)
@@ -57,7 +56,7 @@ test('mobile menu supports Escape, reduced motion and tutor focus restoration', 
   await page.keyboard.press('Escape')
   await expect(menu).toHaveAttribute('aria-expanded', 'false')
   await expect(menu).toBeFocused()
-  const animationSeconds = await page.locator('h1 span.reveal').first().evaluate((title) => Number.parseFloat(getComputedStyle(title).animationDuration))
+  const animationSeconds = await page.locator('.dashboard-welcome').evaluate((title) => Number.parseFloat(getComputedStyle(title).animationDuration))
   expect(animationSeconds).toBeLessThan(0.001)
 
   await menu.click()
@@ -97,7 +96,6 @@ test('tutor can resend the same message after a timeout', async ({ page }) => {
 test('going back from an open tutor restores focus on the destination page', async ({ page }) => {
   await page.goto('/')
   const navigation = page.getByRole('navigation', { name: 'Navegação principal' })
-  await navigation.getByText('Meu estudo', { exact: true }).click()
   await navigation.getByRole('link', { name: 'Meu progresso' }).click()
   await expect(page.getByRole('heading', { name: 'Painel de estudos' })).toBeFocused()
   await page.getByRole('button', { name: 'Tirar dúvida', exact: true }).click()
@@ -105,5 +103,5 @@ test('going back from an open tutor restores focus on the destination page', asy
   await expect(tutor.getByRole('button', { name: 'Fechar tutor IA' })).toBeFocused()
   await page.goBack()
   await expect(tutor).toBeHidden()
-  await expect(page.getByRole('heading', { name: /^Estude uma matéria/ })).toBeFocused()
+  await expect(page.getByRole('heading', { name: /Seu espaço de estudo/ })).toBeFocused()
 })

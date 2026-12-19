@@ -147,7 +147,8 @@ export function saveExamTimer(milliseconds, id) {
 }
 
 export function migrateExamReviewIds(questions) {
-  const candidateByLegacyId = new Map(questions.filter((item) => item.language).map((item) => [
+  const candidateByLegacyId = new Map(questions.filter((item) => item.language &&
+    (!item.examSource || item.examSource === 'enem') && !String(item.id).startsWith('vb-')).map((item) => [
     `sim-${item.year}-${item.questionNumber}`, item
   ]))
   if (!candidateByLegacyId.size) return

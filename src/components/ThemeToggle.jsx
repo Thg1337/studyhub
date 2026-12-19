@@ -6,17 +6,22 @@ const ThemeContext = React.createContext(null)
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = React.useState(() => {
     try {
-      return localStorage.getItem('theme') || 'dark'
+      return localStorage.getItem('theme') === 'light' ? 'light' : 'dark'
     } catch {
       return 'dark'
     }
   })
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const root = document.documentElement
     if (theme === 'dark') root.classList.add('dark')
     else root.classList.remove('dark')
-    try { localStorage.setItem('theme', theme) } catch {}
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'dark' ? '#08090b' : '#f8f6ef')
+    try {
+      localStorage.setItem('theme', theme)
+    } catch {}
   }, [theme])
 
   const toggle = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))

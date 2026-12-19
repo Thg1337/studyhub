@@ -1,0 +1,302 @@
+{
+  "auditedAt": "2026-12-18T20:36:19.658Z",
+  "catalogGeneratedAt": "2026-12-10T17:41:01.529Z",
+  "collectionUrl": "https://thg1337.github.io/API-VESTIBULAR/",
+  "examsAudited": 100,
+  "normalizedBeforeQualityFilter": 7824,
+  "initialReviewValidationRejected": 14,
+  "falseNegativesFixed": 6,
+  "remainingExactDuplicateQuestions": 8,
+  "usableAfterQualityFilter": 7816,
+  "scope": "Auditoria estrutural do normalizador e da validação de revisão. Não confirma fidelidade visual nem correção pedagógica de todo o acervo. Os oito registros abaixo foram capturados antes da aplicação do filtro de duplicatas exatas, que agora os exclui do treino corrigível.",
+  "issues": [
+    {
+      "id": "vb-unicamp-196-10154",
+      "source": "unicamp",
+      "year": 2027,
+      "questionNumber": 8,
+      "sourceQuestionId": 10154,
+      "examId": 196,
+      "opts": [
+        "CO2,",
+        "CO2,",
+        "He,",
+        "He, Tempo (s) 100 150 200 250 300 350 0.01 0.1 100 0.9 0.95 1.0 1.05 1.1 Condutividade (μS/cm) Pressão Condutividade (μS/cm) Pressão (atm) Tempo (s) 100 150 200 250 300 350 0.01 0.1 100 0.9 0.95 1.0 1.05 1.1 Condutividade (μS/cm) Pressão Condutividade (μS/cm) Pressão (atm) Tempo (s) 100 150 200 250 300 350 0.01 0.1 100 0.9 0.95 1.0 1.05 1.1 Condutividade (μS/cm) Pressão Condutividade (μS/cm) Pressão (atm) Tempo (s) 100 150 200 250 300 350 0.01 0.1 100 0.9 0.95 1.0 1.05 1.1 Condutividade (μS/cm) Pressão Condutividade (μS/cm) Pressão (atm)"
+      ],
+      "altFiles": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "reason": "Alternativas com o mesmo texto e a mesma imagem após NFC e normalização de espaços; a comparação preserva maiúsculas e minúsculas.",
+      "duplicates": [
+        {
+          "letters": [
+            "A",
+            "B"
+          ],
+          "text": "CO2,",
+          "image": null
+        }
+      ],
+      "sourceUrl": "https://s1.static.brasilescola.uol.com.br/vestibular/2026/12/provas-e-gabaritos-unicamp-2027.zip",
+      "examJson": "https://thg1337.github.io/API-VESTIBULAR/2027-unicamp-dia-1-196.0db82bb233872a5b688e2432b05ad5ac479d22bbba8478ec1afc0208af06946f.json",
+      "needsOfficialPdfReview": true
+    },
+    {
+      "id": "vb-unicamp-196-10155",
+      "source": "unicamp",
+      "year": 2027,
+      "questionNumber": 9,
+      "sourceQuestionId": 10155,
+      "examId": 196,
+      "opts": [
+        "Au3+;",
+        "Au3+;",
+        "Cu2+;",
+        "Cu2+; (Texto e figuras adaptados de JENKINS, S.V.; GOHMAN, T.D.; MILLER ,E.K.; CHEN, J. J. CHEM. (...) J. Chem. Educ., v. 92, n. 6, p. 1056–1060, 2015.)"
+      ],
+      "altFiles": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "reason": "Alternativas com o mesmo texto e a mesma imagem após NFC e normalização de espaços; a comparação preserva maiúsculas e minúsculas.",
+      "duplicates": [
+        {
+          "letters": [
+            "A",
+            "B"
+          ],
+          "text": "Au3+;",
+          "image": null
+        }
+      ],
+      "sourceUrl": "https://s1.static.brasilescola.uol.com.br/vestibular/2026/12/provas-e-gabaritos-unicamp-2027.zip",
+      "examJson": "https://thg1337.github.io/API-VESTIBULAR/2027-unicamp-dia-1-196.0db82bb233872a5b688e2432b05ad5ac479d22bbba8478ec1afc0208af06946f.json",
+      "needsOfficialPdfReview": true
+    },
+    {
+      "id": "vb-unicamp-195-10124",
+      "source": "unicamp",
+      "year": 2026,
+      "questionNumber": 50,
+      "sourceQuestionId": 10124,
+      "examId": 195,
+      "opts": [
+        ".",
+        ".",
+        ".",
+        "."
+      ],
+      "altFiles": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "reason": "Alternativas com o mesmo texto e a mesma imagem após NFC e normalização de espaços; a comparação preserva maiúsculas e minúsculas.",
+      "duplicates": [
+        {
+          "letters": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ],
+          "text": ".",
+          "image": null
+        }
+      ],
+      "sourceUrl": "https://s4.static.brasilescola.uol.com.br/vestibular/2025/12/provas-e-gabaritos-unicamp-2026.zip",
+      "examJson": "https://thg1337.github.io/API-VESTIBULAR/2026-unicamp-dia-1-195.55f84887201cccb655e45d6216f41ee71b6d6162d462524b0b86c4bdf4e0d850.json",
+      "needsOfficialPdfReview": true
+    },
+    {
+      "id": "vb-unicamp-191-9846",
+      "source": "unicamp",
+      "year": 2022,
+      "questionNumber": 60,
+      "sourceQuestionId": 9846,
+      "examId": 191,
+      "opts": [
+        "3,85 10 J. ×",
+        "2,75 10 J. ×",
+        "3,85 10 J. ×",
+        "2,75 10 J. ×"
+      ],
+      "altFiles": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "reason": "Alternativas com o mesmo texto e a mesma imagem após NFC e normalização de espaços; a comparação preserva maiúsculas e minúsculas.",
+      "duplicates": [
+        {
+          "letters": [
+            "A",
+            "C"
+          ],
+          "text": "3,85 10 J. ×",
+          "image": null
+        },
+        {
+          "letters": [
+            "B",
+            "D"
+          ],
+          "text": "2,75 10 J. ×",
+          "image": null
+        }
+      ],
+      "sourceUrl": "https://s4.static.brasilescola.uol.com.br/vestibular/2022/04/provas-e-gabaritos-unicamp-e-ufscar-vestibular-indigena-2022.rar",
+      "examJson": "https://thg1337.github.io/API-VESTIBULAR/2022-unicamp-dia-1-191.de02f3a9cbeed1528d876ce638c826ada973da93c836d4ed58f72b1915e0bf9c.json",
+      "needsOfficialPdfReview": true
+    },
+    {
+      "id": "vb-unicamp-192-9909",
+      "source": "unicamp",
+      "year": 2023,
+      "questionNumber": 51,
+      "sourceQuestionId": 9909,
+      "examId": 192,
+      "opts": [
+        "1( ) ( ) − = f x f x , para ≠ x .",
+        "1( ) 1/ ( ) − = f x f x , para ≠± x .",
+        "1( ) ( ) − = − f x f x , para ≠ x .",
+        "1( ) ( ) − = − f x f x , para ≠ x ."
+      ],
+      "altFiles": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "reason": "Alternativas com o mesmo texto e a mesma imagem após NFC e normalização de espaços; a comparação preserva maiúsculas e minúsculas.",
+      "duplicates": [
+        {
+          "letters": [
+            "C",
+            "D"
+          ],
+          "text": "1( ) ( ) − = − f x f x , para ≠ x .",
+          "image": null
+        }
+      ],
+      "sourceUrl": "https://s4.static.brasilescola.uol.com.br/vestibular/2022/12/1-provas-e-gabaritos-unicamp-2023.rar",
+      "examJson": "https://thg1337.github.io/API-VESTIBULAR/2023-unicamp-dia-1-192.3b31bc5bcfbeba469d972ed30b323ae554224f298f70b26c4dfdbc83f3822c88.json",
+      "needsOfficialPdfReview": true
+    },
+    {
+      "id": "vb-enem.dev-13-1897",
+      "source": "enem.dev",
+      "year": 2013,
+      "questionNumber": 68,
+      "sourceQuestionId": 1897,
+      "examId": 13,
+      "opts": [
+        "(imagem)",
+        "(imagem)",
+        "(imagem)",
+        "(imagem)",
+        "(imagem)"
+      ],
+      "altFiles": [
+        "https://thg1337.github.io/API-VESTIBULAR/assets/8d/80f0c26ac6f593044cef84a2b334c688bf28f48db1aa96b99646147d76d20a.webp",
+        "https://thg1337.github.io/API-VESTIBULAR/assets/55/f3776d98d13a8d4e5ad76cc6b0bdf7ab09828e3462297cf268c2d39b8f7ace.webp",
+        "https://thg1337.github.io/API-VESTIBULAR/assets/50/04269f654b5a5e537cd6e34a831aca9067d3f55314910bce686f8c029e16a4.webp",
+        "https://thg1337.github.io/API-VESTIBULAR/assets/9c/6e1450fd80c0db65b01a688569cc94230ade2fa0302e2885bff14ca6f8f882.webp",
+        "https://thg1337.github.io/API-VESTIBULAR/assets/8d/80f0c26ac6f593044cef84a2b334c688bf28f48db1aa96b99646147d76d20a.webp"
+      ],
+      "reason": "Alternativas com o mesmo texto e a mesma imagem após NFC e normalização de espaços; a comparação preserva maiúsculas e minúsculas.",
+      "duplicates": [
+        {
+          "letters": [
+            "A",
+            "E"
+          ],
+          "text": "(imagem)",
+          "image": "https://thg1337.github.io/API-VESTIBULAR/assets/8d/80f0c26ac6f593044cef84a2b334c688bf28f48db1aa96b99646147d76d20a.webp"
+        }
+      ],
+      "sourceUrl": "https://api.enem.dev/v1/exams/2013",
+      "examJson": "https://thg1337.github.io/API-VESTIBULAR/2013-enem-dev-unico-13.fc2b62f65a3563db3b2b3e35ceb4e1f9c09ddbe790ea074816ee5b0bd1222ff1.json",
+      "needsOfficialPdfReview": true
+    },
+    {
+      "id": "vb-fuvest-41-4092",
+      "source": "fuvest",
+      "year": 1999,
+      "questionNumber": 16,
+      "sourceQuestionId": 4092,
+      "examId": 41,
+      "opts": [
+        "Frio de Montanha; Tropical de Altitude; Temperado",
+        "Desértico; Temperado; Tropical de Monções",
+        "Desértico; Tropical de Monções; Subtropical",
+        "Frio de Montanha; Tropical de Monções; Tropical Úmido",
+        "Frio de Montanha; Tropical de Altitude; Temperado"
+      ],
+      "altFiles": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "reason": "Alternativas com o mesmo texto e a mesma imagem após NFC e normalização de espaços; a comparação preserva maiúsculas e minúsculas.",
+      "duplicates": [
+        {
+          "letters": [
+            "A",
+            "E"
+          ],
+          "text": "Frio de Montanha; Tropical de Altitude; Temperado",
+          "image": null
+        }
+      ],
+      "sourceUrl": "https://www.fuvest.br/wp-content/uploads/fuvest_1999_prova_primeira_fase_dia_2.pdf",
+      "examJson": "https://thg1337.github.io/API-VESTIBULAR/1999-fuvest-dia-2-41.681dd35062d03592e424a103d868c59054de6e566ac20a6ec81a4ffe86dbf9d8.json",
+      "needsOfficialPdfReview": true
+    },
+    {
+      "id": "vb-fuvest-100-5942",
+      "source": "fuvest",
+      "year": 1984,
+      "questionNumber": 12,
+      "sourceQuestionId": 5942,
+      "examId": 100,
+      "opts": [
+        "objeto indireto – objeto direto – sujeito",
+        "objeto direto – sujeito – predicativo do sujeito",
+        "objeto indireto – sujeito – predicativo do sujeito",
+        "objeto direto – objeto direto – sujeito",
+        "objeto indireto – objeto direto – sujeito"
+      ],
+      "altFiles": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "reason": "Alternativas com o mesmo texto e a mesma imagem após NFC e normalização de espaços; a comparação preserva maiúsculas e minúsculas.",
+      "duplicates": [
+        {
+          "letters": [
+            "A",
+            "E"
+          ],
+          "text": "objeto indireto – objeto direto – sujeito",
+          "image": null
+        }
+      ],
+      "sourceUrl": "https://www.fuvest.br/wp-content/uploads/fuvest_1984_prova_primeira_fase.pdf",
+      "examJson": "https://thg1337.github.io/API-VESTIBULAR/1984-fuvest-dia-1-100.2e1319858cdc27a6285da40c4ec181a809387bbe41ef5676e8a6249afd26a565.json",
+      "needsOfficialPdfReview": true
+    }
+  ]
+}

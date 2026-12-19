@@ -1,24 +1,34 @@
 import React from 'react'
+import { useStudyReducedMotion } from './motion.js'
 
 /** Revela elementos marcados com `data-reveal` quando entram na viewport. */
 export function useScrollReveal(key) {
+  const reduced = useStudyReducedMotion()
   React.useLayoutEffect(() => {
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const reveal = (node) => {
+      node.classList.add('is-revealed')
+      node.classList.remove('reveal-pending')
+    }
     if (reduced || typeof IntersectionObserver === 'undefined') {
-      document.querySelectorAll('[data-reveal]').forEach((node) => node.classList.add('is-revealed'))
-      return undefined
+      const revealAll = () => document.querySelectorAll('[data-reveal]').forEach(reveal)
+      revealAll()
+      if (typeof MutationObserver === 'undefined') return undefined
+      const mutations = new MutationObserver(revealAll)
+      const root = document.getElementById('root')
+      if (root) mutations.observe(root, { childList: true, subtree: true })
+      return () => mutations.disconnect()
     }
     const seen = new WeakSet()
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (!entry.isIntersecting) return
-          entry.target.classList.add('is-revealed')
-          entry.target.classList.remove('reveal-pending')
+          reveal(entry.target)
           observer.unobserve(entry.target)
         })
       },
-      { threshold: 0.12, rootMargin: '0px 0px -8% 0px' }
+      // Any visible part is enough, including sections taller than the viewport.
+      { threshold: 0, rootMargin: '0px' }
     )
 
     const observeNew = () => {
@@ -30,15 +40,19 @@ export function useScrollReveal(key) {
           node.classList.add('reveal-pending')
           observer.observe(node)
         } else {
-          node.classList.add('is-revealed')
+          reveal(node)
         }
       })
     }
     observeNew()
-    if (typeof MutationObserver === 'undefined') return () => observer.disconnect()
+    const disconnect = () => {
+      observer.disconnect()
+      document.querySelectorAll('.reveal-pending').forEach(reveal)
+    }
+    if (typeof MutationObserver === 'undefined') return disconnect
     const mutations = new MutationObserver(observeNew)
     const root = document.getElementById('root')
     if (root) mutations.observe(root, { childList: true, subtree: true })
-    return () => { observer.disconnect(); mutations.disconnect() }
-  }, [key])
+    return () => { disconnect(); mutations.disconnect() }
+  }, [key, reduced])
 }

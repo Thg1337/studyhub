@@ -1,42 +1,43 @@
-/** @type {import('tailwindcss').Config} */
+﻿/** @type {import('tailwindcss').Config} */
 export default {
+  content: [
+    './index.html',
+    './src/**/*.{js,jsx,ts,tsx}',
+  ],
   darkMode: 'class',
-  content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
       fontFamily: {
+        sans: ['"Geist Variable"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         display: ['"Geist Variable"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        body: ['"Geist Variable"', 'ui-sans-serif', 'system-ui', 'sans-serif']
+        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
       },
       colors: {
-        ink: {
-          950: '#08090a',
-          900: '#0c0e0f',
-          800: '#121415',
-          700: '#1a1d1e'
+        paper: {
+          DEFAULT: '#f7f4ee',
+          raised: '#fdfbf7',
+          subtle: '#efe9df'
         },
-        neon: {
-          cyan: '#d4f558',
-          violet: '#f2f0e9',
-          pink: '#ff9e64',
-          lime: '#b6f36a'
+        ink: {
+          DEFAULT: '#1f1b16',
+          muted: '#5e554a',
+          faint: '#7b7266'
+        },
+        ember: {
+          DEFAULT: '#b85c3c',
+          soft: '#f3e7e2'
         }
       },
       boxShadow: {
-        glow: '0 10px 40px -18px rgba(212,245,88,0.55)',
-        glowv: '0 18px 50px -30px rgba(0,0,0,0.9)'
+        soft: '0 1px 2px rgba(31,27,22,0.05)',
+        card: '0 8px 24px rgba(31,27,22,0.06)'
       },
-      animation: {
-        'float': 'float 6s ease-in-out infinite',
-        'pulse-slow': 'pulse 4s cubic-bezier(0.4,0,0.6,1) infinite'
-      },
-      keyframes: {
-        float: {
-          '0%,100%': { transform: 'translateY(0px)' },
-          '50%': { transform: 'translateY(-18px)' }
-        }
+      borderRadius: {
+        'xl': '12px',
+        '2xl': '16px',
+        '3xl': '20px'
       }
-    }
+    },
   },
-  plugins: []
+  plugins: [],
 }

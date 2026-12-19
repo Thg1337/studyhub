@@ -35,6 +35,14 @@ O StudyHub reúne prática, correção comentada e acompanhamento do progresso p
 
 ## Executar localmente
 
+### Acervo de questões
+
+Provas e treinos curados usam a [API Vestibular](https://thg1337.github.io/API-VESTIBULAR/), publicada gratuitamente no GitHub Pages. Em **Simulados e vestibulares → Personalizado**, escolha ENEM, Fuvest, Unicamp, FGV ou UFRN. As imagens e questões com quatro ou cinco alternativas são preservadas. Os treinos por assunto mantêm a curadoria existente enquanto a API não disponibiliza classificação completa por disciplina/tópico.
+
+Veja [integração e melhorias pendentes na API](docs/design/api-vestibular-integration.md). A Groq continua responsável pelos recursos de IA.
+
+### Ambiente local
+
 **Requisitos:** Node.js 24 e npm. No Windows, instale ferramentas e configure downloads e cache no disco `D:` conforme as instruções do projeto.
 
 ```bash

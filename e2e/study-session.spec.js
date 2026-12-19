@@ -1,13 +1,11 @@
 import { expect, test } from '@playwright/test'
+import { mockEnemQuestions } from './vestibular-fixtures.js'
 
 test('abre treino pelo início e permite refazer um erro sem revelar o gabarito', async ({ page }) => {
-  await page.route('https://api.enem.dev/v1/exams/2023/questions?*', (route) => route.fulfill({
-    headers: { 'access-control-allow-origin': '*' },
-    json: { questions: [136, 145, 155, 165, 172].map((index) => ({
+  await mockEnemQuestions(page, [136, 145, 155, 165, 172].map((index) => ({
       index, discipline: 'matematica', context: `Questão de geometria ${index}`, files: [],
       alternatives: ['Correta', 'Incorreta', 'Outra', 'Quarta', 'Quinta'].map((text, i) => ({ text, isCorrect: i === 0 }))
-    })) }
-  }))
+    })))
   await page.goto('/')
   await page.getByRole('link', { name: 'Praticar Matemática', exact: true }).click()
   await page.getByRole('button', { name: /^Geometria/ }).click()
@@ -15,10 +13,10 @@ test('abre treino pelo início e permite refazer um erro sem revelar o gabarito'
   await page.getByRole('button', { name: /B\s+Incorreta/ }).click()
   await expect(page.getByText('Resposta incorreta', { exact: true })).toBeVisible()
   const navigation = page.getByRole('navigation', { name: 'Navegação principal' })
-  await navigation.getByText('Meu estudo', { exact: true }).click()
   await navigation.getByRole('link', { name: 'Meu progresso', exact: true }).click()
   await page.getByRole('link', { name: 'Abrir caderno de erros' }).click()
-  await page.getByRole('combobox', { name: 'Matéria', exact: true }).selectOption('Matemática')
+  await page.getByRole('combobox', { name: 'Matéria', exact: true }).click()
+  await page.getByRole('option', { name: 'Matemática', exact: true }).click()
   await page.getByRole('button', { name: 'Refazer erros (1)' }).click()
   await expect(page.getByText('Questão 1 de 1')).toBeVisible()
   await expect(page.getByText('Resposta incorreta', { exact: true })).toHaveCount(0)
@@ -30,12 +28,13 @@ test('a matéria escolhida no início define os treinos e o seletor atualiza a l
   await page.goto('/')
   await page.getByRole('link', { name: 'Praticar Geografia', exact: true }).click()
   const subject = page.getByLabel('Matéria da prática')
-  await expect(subject).toHaveValue('Geografia')
+  await expect(subject).toHaveText('Geografia')
   await expect(page.getByRole('button', { name: /^Solos e uso da terra/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Geopolítica/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Clima e impactos/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Geometria/ })).toHaveCount(0)
-  await subject.selectOption('Matemática')
+  await subject.click()
+  await page.getByRole('option', { name: 'Matemática', exact: true }).click()
   await expect(page.getByRole('button', { name: /^Geometria/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Porcentagem/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Solos e uso da terra/ })).toHaveCount(0)
@@ -46,14 +45,11 @@ test('usa Enter nos controles sem avançar e renderiza fórmulas, figuras e impr
   page.on('request', (request) => {
     if (/\/assets\/katex\.min-[^/]+\.js$/.test(request.url())) formulaAssets.push(request.url())
   })
-  await page.route('https://api.enem.dev/v1/exams/2023/questions?*', (route) => route.fulfill({
-    headers: { 'access-control-allow-origin': '*' },
-    json: { questions: [136, 145, 155, 165, 172].map((index) => ({
+  await mockEnemQuestions(page, [136, 145, 155, 165, 172].map((index) => ({
       index, discipline: 'matematica', context: '**Enunciado formatado**\n\nCalcule $x^2$.\n\n![Gráfico de teste](https://enem.dev/test-chart.svg)',
       files: ['https://enem.dev/test-chart.svg'],
       alternatives: ['Correta R$ 10,00', 'Incorreta R$ 20,00', 'Outra', 'Quarta', 'Quinta'].map((text, i) => ({ text, isCorrect: i === 0 }))
-    })) }
-  }))
+    })))
   await page.route('https://enem.dev/test-chart.svg', (route) => route.fulfill({
     contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="blue"/></svg>'

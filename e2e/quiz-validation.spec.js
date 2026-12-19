@@ -66,7 +66,8 @@ test('gera a Prática com questões distintas e gabaritos confirmados', async ({
   await page.goto('/quiz/Matem%C3%A1tica')
   await page.getByText('Criar treino por assunto', { exact: true }).click()
   await page.getByRole('textbox', { name: 'Assunto', exact: true }).fill(topic)
-  await page.getByLabel('Quantidade de questões').selectOption('3')
+  await page.getByLabel('Quantidade de questões').click()
+  await page.getByRole('option', { name: '3', exact: true }).click()
   await page.getByRole('button', { name: 'Gerar questões' }).click()
 
   await expect(page.getByText('Questão 1 de 2')).toBeVisible()

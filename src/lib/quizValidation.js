@@ -16,6 +16,9 @@ export function distinctQuestions(questions) {
   const seenQuotedTerms = new Set()
   return questions.filter((question) => {
     const prompt = normalizeText(question.q).replace(/[?.!]+$/, '')
+    const officialIdentity = question.examSource && question.examId && question.sourceQuestionId !== undefined
+      ? JSON.stringify([question.examSource, question.examId, question.sourceQuestionId]) : ''
+    const key = officialIdentity || prompt
     const quoted = [...prompt.matchAll(/"([^"]+)"|'([^']+)'/g)]
       .map((match) => normalizeText(match[1] ?? match[2])).filter(Boolean)
     const pair = [...new Set(quoted)]
@@ -23,9 +26,9 @@ export function distinctQuestions(questions) {
     const comparesWords = /\b(?:diferença|distinção|distingu\w*|diferenc\w*)\b/.test(prompt)
     const terms = comparesWords && pair.length === 2 && pair.every((term) => /^[\p{L} ]+$/u.test(term) && term.split(' ').length <= 2)
       ? JSON.stringify(pair.sort()) : ''
-    if (!prompt || seenPrompts.has(prompt) || (terms && seenQuotedTerms.has(terms))) return false
-    seenPrompts.add(prompt)
-    if (terms) seenQuotedTerms.add(terms)
+    if ((!prompt && !officialIdentity) || seenPrompts.has(key) || (!officialIdentity && terms && seenQuotedTerms.has(terms))) return false
+    seenPrompts.add(key)
+    if (terms && !officialIdentity) seenQuotedTerms.add(terms)
     return true
   })
 }
@@ -57,11 +60,17 @@ export function batchQuestionsForReview(questions, maxLength = 4000) {
 export function validateQuestion(question) {
   if (!question || typeof question.q !== 'string') return false
   const { q: prompt, opts, correct, altFiles, files } = question
-  if (!prompt.trim() && !files?.length) return false
-  if (!Array.isArray(opts) || opts.length !== 5 || opts.some((option) => typeof option !== 'string' || !option.trim())) return false
+  if (!prompt.trim() && !question.sharedContext?.trim() && !files?.length) return false
+  if (!Array.isArray(opts) || ![4, 5].includes(opts.length) || opts.some((option) => typeof option !== 'string' || !option.trim())) return false
   if (!Number.isInteger(correct) || correct < 0 || correct >= opts.length) return false
-  const options = opts.map((option, index) => JSON.stringify([normalizeText(option), altFiles?.[index] || '']))
+  const official = question.source === 'simulado' && question.examSource && question.examId && question.sourceQuestionId !== undefined
+  // Case carries meaning in units, algebra and genetics on official exams.
+  const options = opts.map((option, index) => JSON.stringify([
+    official ? option.normalize('NFC').replace(/\s+/g, ' ').trim() : normalizeText(option), altFiles?.[index] || '',
+  ]))
   if (new Set(options).size !== opts.length) return false
+  // This arithmetic heuristic is for generated exercises, not multi-step official problems.
+  if (official) return true
   if (/qual (?:dos? )?tanques? (?:tem|possui) maior volume/i.test(prompt) && !/\d/.test(prompt)) return false
 
   let expected = null

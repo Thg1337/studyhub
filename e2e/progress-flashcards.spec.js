@@ -19,7 +19,6 @@ test('cria, edita e revisa um flashcard sem alterar a meta de questões', async 
   await expect(page.getByText('1 flashcard revisado hoje')).toBeVisible()
 
   const navigation = page.getByRole('navigation', { name: 'Navegação principal' })
-  await navigation.getByText('Meu estudo', { exact: true }).click()
   await navigation.getByRole('link', { name: 'Meu progresso' }).click()
   await expect(page.getByText('1 flashcard revisado hoje')).toBeVisible()
   await expect(page.getByText('0 de 10 questões hoje')).toBeVisible()

@@ -16,8 +16,8 @@ const staticPages = {
     file: 'explore.html'
   },
   '/simulados': {
-    title: 'Simulados do ENEM | StudyHub',
-    description: 'Treine com questões oficiais por ano e área, simule cada dia de prova e acompanhe seu desempenho.',
+    title: 'Simulados e vestibulares | StudyHub',
+    description: 'Pratique com questões do ENEM, Fuvest, Unicamp, FGV e UFRN por prova e ano, com imagens e gabaritos.',
     file: 'simulados.html'
   },
   '/flashcards': {
@@ -39,7 +39,7 @@ const staticPages = {
   },
   '/conta': {
     title: 'Minha conta | StudyHub',
-    description: 'Acesse sua conta e gerencie sua assinatura do StudyHub.',
+    description: 'Acesse sua conta gratuita e gerencie suas preferências no StudyHub.',
     file: 'conta.html',
     noindex: true
   },

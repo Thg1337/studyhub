@@ -1,4 +1,6 @@
+import StudySelect from '../components/StudySelect.jsx'
 import React from 'react'
+import { useStudyMotion } from '../lib/motion.js'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
@@ -11,7 +13,8 @@ import { generateVerifiedQuiz } from '../lib/quizGeneration.js'
 import { loadTopicQuestions, studySubjects, topicsForSubject } from '../lib/studySession.js'
 import { clearQuizDraft, missedQuestions, quizDraftKind, readQuizDrafts, reviewQuestions, saveQuizDraft } from '../lib/studyDraft.js'
 import { useToast } from '../components/Toast.jsx'
-import StudyPageHeader from '../components/StudyPageHeader.jsx'
+import DockGlass from '../components/DockGlass.jsx'
+import { ArrowUpRight, BookOpen, ChartColumn, Calculator, FunctionSquare, Percent, Shapes, Target, NotebookPen } from 'lucide-react'
 import Skeleton from '../components/Skeleton.jsx'
 import { dominantStudySubject, normalizeStudySubject, subjectIdentity } from '../lib/subjectIdentity.js'
 import { QuestionImageDialog, QuestionImageNotice, QuestionOption, QuestionOptionZoom, QuestionSource, QuestionStem } from '../components/QuestionContent.jsx'
@@ -21,6 +24,13 @@ import useModalFocus from '../lib/useModalFocus.js'
 const AIResponse = React.lazy(() => import('../components/AIResponse.jsx'))
 const STUDY_TARGETS = ['erros', 'treino', 'revisao', 'gerar']
 const RESUME_ACTIONS = ['continuar', 'continuar-pratica', 'continuar-revisao']
+
+const mathIcons = {
+  'Porcentagem e proporcionalidade': Percent,
+  'Geometria': Shapes,
+  'Probabilidade e estatística': ChartColumn,
+  'Funções': FunctionSquare,
+}
 
 function cancelExplanations(requests) {
   for (const request of requests.values()) request.abort()
@@ -38,10 +48,10 @@ function QuizConfirmation({ prompt, onDismiss }) {
   const cancel = React.useRef(null)
   useModalFocus(Boolean(prompt), dialog, cancel, onDismiss)
   if (!prompt) return null
-  return createPortal(<div className="no-print fixed inset-0 z-[100] grid place-items-center bg-ink-950/75 p-4" onClick={onDismiss}>
+  return createPortal(<div className="no-print fixed inset-0 z-[100] grid place-items-center bg-black/35 px-4 backdrop-blur-[2px]" onClick={onDismiss}>
     <section ref={dialog} role="alertdialog" aria-modal="true" aria-labelledby="quiz-confirm-title" aria-describedby="quiz-confirm-description"
       tabIndex={-1} onClick={(event) => event.stopPropagation()}
-      className="glass-strong max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl p-5 sm:p-6">
+      className="border border-line bg-[var(--bg-raised)] max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl p-5 sm:p-6">
       <h2 id="quiz-confirm-title" className="font-display text-xl font-bold">{prompt.title}</h2>
       <p id="quiz-confirm-description" className="mt-2 text-sm text-muted">{prompt.message}</p>
       <div className="mt-5 flex flex-wrap justify-end gap-2">
@@ -52,13 +62,9 @@ function QuizConfirmation({ prompt, onDismiss }) {
   </div>, document.body)
 }
 
-const MODE_MOTION = {
-  initial: { y: 12, opacity: 0 },
-  animate: { y: 0, opacity: 1 },
-  exit: { y: -6, opacity: 0, transition: { duration: 0.15 } },
-  transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
-}
+
 export default function Quiz({ onOpenChat }) {
+  const { panel: modeMotion } = useStudyMotion()
   const { subject } = useParams()
   const { key: routeEntryKey } = useLocation()
   const [searchParams] = useSearchParams()
@@ -398,19 +404,26 @@ export default function Quiz({ onOpenChat }) {
   }
 
   return (
-    <main className="mx-auto max-w-3xl px-4 pb-24 pt-28 sm:px-6">
-      <div className={activeIdentity ? `practice-subject-header subject-card--${activeIdentity.tone}` : ''}>
-        {activeIdentity && <span className="practice-subject-mark" aria-hidden="true">{activeIdentity.mark}</span>}
-        <StudyPageHeader description={activeIdentity ? examTopics.length ? `Questões oficiais, correção comentada e revisão de ${discipline}.` : `Gere questões para praticar ${discipline} e revisar seus erros.` : 'Digite o assunto que você quer estudar e gere questões para praticar.'}>
-          {activeIdentity ? discipline : <>Prática para o <span className="text-gradient">ENEM</span></>}
-        </StudyPageHeader>
-      </div>
+    <main className={`app-page question-studio ${mode === 'config' ? 'studio-home' : 'studio-session'}`}>
+      <header className="practice-heading">
+        <div className="practice-identity">
+          <span className="practice-mark" aria-hidden="true">{activeIdentity?.mark || '?'}</span>
+          <div>
+            <p className="page-kicker">Banco de questões</p>
+            <h1>{activeIdentity ? discipline : 'Prática para o ENEM'}</h1>
+          </div>
+        </div>
+        {mode === 'config' && <div className="discipline-picker">
+          <label htmlFor="quiz-discipline">Matéria da prática</label>
+          <StudySelect id="quiz-discipline" label="Matéria da prática" value={activeIdentity ? discipline : "Não classificada"} onChange={setDiscipline} options={[{value:"Não classificada",label:"Escolha uma matéria"},...studySubjects]} />
+        </div>}
+      </header>
 
-      <AnimatePresence mode="wait">
+      <AnimatePresence initial={false}>
         {mode === 'config' && (
-          <motion.div key="config" ref={setConfigPanel} {...MODE_MOTION} className="space-y-5">
-            {error && <p role="alert" className="rounded-xl border border-rose-400/40 p-3 text-sm text-rose-700 dark:text-rose-300">{error}</p>}
-            <section aria-label="Escolha seu próximo estudo" className="space-y-5">
+          <motion.div key="config" ref={setConfigPanel} {...modeMotion} className="practice-config">
+            {error && <p role="alert" className="rounded-xl border border-rose-400/40 p-3 text-sm text-[var(--danger)]">{error}</p>}
+            <section aria-label="Escolha seu próximo estudo" className="practice-bank space-y-5">
               {Object.entries(drafts).map(([kind, draft]) => draft && (
                 <div key={kind} className="study-card study-card-action">
                   <h2 className="font-display text-lg font-bold">{kind === 'review' ? 'Revisão em andamento' : 'Treino em andamento'}</h2>
@@ -423,32 +436,60 @@ export default function Quiz({ onOpenChat }) {
               {due.length > 0 && <button data-study="revisao" onClick={() => startStudy(due, true)} className="btn btn-primary">
                 Revisar {due.length} {due.length === 1 ? 'questão pendente' : 'questões pendentes'}
               </button>}
-              <div className="study-card">
+              <div className="practice-topics">
                 <h2 data-study="treino" tabIndex={-1} className="scroll-mt-28 font-display text-xl font-bold">{examTopics.length || discipline === 'Não classificada' ? 'Questões oficiais do ENEM' : 'Outras matérias'}</h2>
-                <label htmlFor="quiz-discipline" className="mb-2 mt-4 block text-sm font-medium">Matéria da prática</label>
-                <select id="quiz-discipline" value={studySubjects.includes(discipline) ? discipline : 'Não classificada'} onChange={(e) => setDiscipline(e.target.value)} className="glass w-full rounded-xl bg-transparent px-4 py-3 sm:w-auto">
-                  {['Não classificada', ...studySubjects].map((name) => <option key={name} value={name}>{name === 'Não classificada' ? 'Escolha uma matéria' : name}</option>)}
-                </select>
-                {!examTopics.length && studySubjects.includes(discipline) && <p className="mt-4 text-sm text-muted">Ainda não há uma seleção de questões oficiais de {discipline} nesta área. Crie um treino no campo abaixo.</p>}
-                {examTopics.length > 0 && <p className="mt-4 text-sm font-medium">Assunto do treino</p>}
-                <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  {examTopics.map((item) => <button key={item.name} onClick={() => confirmReplacement('practice', () => startTopic(item))}
-                    className="btn btn-ghost min-w-0 !justify-start !whitespace-normal text-left [overflow-wrap:anywhere]">{item.name} · {item.count} questões</button>)}
+
+                {!examTopics.length && studySubjects.includes(discipline) && <p className="mt-4 text-sm text-muted">Ainda não há uma seleção de questões oficiais de {discipline} nesta área. Use “Criar treino por assunto” para começar.</p>}
+                {examTopics.length > 0 && <p className="topic-intro">Escolha um assunto para começar. Você recebe a correção após cada resposta.</p>}
+                <div className="topic-list">
+                  {examTopics.map((item,index) => {
+                    const Icon = discipline === 'Matemática' ? mathIcons[item.name] || Calculator : BookOpen
+                    return <button key={item.name} onClick={() => confirmReplacement('practice', () => startTopic(item))}
+                      className="topic-action">
+                      <span className="topic-symbol" aria-hidden="true"><Icon size={23}/></span>
+                      <span className="topic-number" aria-hidden="true">{String(index+1).padStart(2,'0')}</span>
+                      <span className="topic-title">{item.name}</span>
+                      <span className="topic-count">{item.count} {item.count === 1 ? 'questão' : 'questões'}</span>
+                      <ArrowUpRight className="topic-arrow" aria-hidden="true" size={20} />
+                    </button>
+                  })}
                 </div>
               </div>
-              <details className="study-card" open={study === 'erros' || undefined}>
+            </section>
+            <aside className="practice-tools" aria-label="Ferramentas de estudo">
+              <Link to="/progresso" className="practice-goal">
+                <DockGlass />
+                <span><Target size={19} aria-hidden="true" /> Meta de hoje <ArrowUpRight size={17} aria-hidden="true" /></span>
+                <strong>{todayCount(progress)} <small>de {progress.goal} questões</small></strong>
+                <span className="goal-track"><span style={{width: Math.min(100,todayCount(progress)*100/progress.goal)+'%'}} /></span>
+                <span>Ver progresso</span>
+              </Link>
+            <details className="practice-tool" open={study === 'gerar' || undefined}>
+              <summary data-study="gerar" className="cursor-pointer font-display text-lg font-semibold"><Sparkles size={20} aria-hidden="true" />Criar treino por assunto</summary>
+              <form onSubmit={generate} className="mt-4 space-y-4">
+                <div>
+                  <label htmlFor="quiz-topic" className="mb-2 block text-sm font-medium text-muted">Assunto</label>
+                  <input id="quiz-topic" value={topic} maxLength={300} onChange={(e) => setTopic(e.target.value)}
+                    placeholder="Ex. Fotossíntese" className="border border-line bg-[var(--bg-raised)] w-full scroll-mt-28 rounded-xl bg-transparent px-4 py-3" />
+                </div>
+                <div>
+                  <label htmlFor="quiz-count" className="mb-2 block text-sm font-medium text-muted">Quantidade de questões</label>
+                  <StudySelect id="quiz-count" label="Quantidade de questões" value={count} onChange={next=>setCount(Number(next))} options={Array.from({length:15},(_,i)=>i+1)} />
+                </div>
+                <button type="submit" className="btn btn-primary w-full sm:w-auto">Gerar questões</button>
+                <p className="text-sm text-muted">Essas questões são geradas por IA e podem conter erros.</p>
+              </form>
+            </details>
+              <details className="practice-tool" open={study === 'erros' || undefined}>
                 <summary data-study="erros" className="cursor-pointer rounded-lg font-display text-lg font-semibold">
-                  Caderno de erros
+                  <NotebookPen size={20} aria-hidden="true" /> Caderno de erros
                   {missed.length > 0 && <span className="ml-2 text-sm font-normal text-muted">({missed.length})</span>}
                 </summary>
                 <div className="mt-3">
                   {missed.length === 0 ? <p className="mt-1 text-sm text-muted">As questões que você errar aparecerão aqui.</p> : <>
                     <label className="mt-2 inline-flex items-center gap-2 text-sm">
                       Matéria
-                      <select value={errorSubject} onChange={(event) => setErrorSubject(event.target.value)} className="glass rounded-lg px-2 py-1 bg-transparent">
-                        <option value="">Todas</option>
-                        {missedSubjects.map((name) => <option key={name}>{name}</option>)}
-                      </select>
+                      <StudySelect  label="Matéria" value={errorSubject} onChange={setErrorSubject} options={[{value:"",label:"Todas"},...missedSubjects]} />
                     </label>
                     <button disabled={!visibleMissed.length} onClick={() => startStudy(visibleMissed, true)} className="btn btn-ghost ml-2">
                       Refazer erros ({visibleMissed.length})
@@ -464,35 +505,13 @@ export default function Quiz({ onOpenChat }) {
                   </>}
                 </div>
               </details>
-            </section>
-            <details className="study-card" open={study === 'gerar' || undefined}>
-              <summary data-study="gerar" className="cursor-pointer font-display text-lg font-semibold">Criar treino por assunto</summary>
-              <form onSubmit={generate} className="mt-4 space-y-4">
-                <div>
-                  <label htmlFor="quiz-topic" className="mb-2 block text-sm font-medium text-muted">Assunto</label>
-                  <input id="quiz-topic" value={topic} maxLength={300} onChange={(e) => setTopic(e.target.value)}
-                    placeholder="Ex. Fotossíntese" className="glass w-full scroll-mt-28 rounded-xl bg-transparent px-4 py-3" />
-                </div>
-                <div>
-                  <label htmlFor="quiz-count" className="mb-2 block text-sm font-medium text-muted">Quantidade de questões</label>
-                  <select id="quiz-count" value={count} onChange={(e) => setCount(Number(e.target.value))} className="glass rounded-xl bg-transparent px-4 py-3">
-                    {Array.from({ length: 15 }, (_, index) => index + 1).map((size) => <option key={size} value={size}>{size}</option>)}
-                  </select>
-                </div>
-                <button type="submit" className="btn btn-primary w-full sm:w-auto">Gerar questões</button>
-                <p className="text-sm text-muted">Essas questões são geradas por IA e podem conter erros.</p>
-              </form>
-            </details>
-            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm text-muted">
-              <span>Meta de hoje · {todayCount(progress)} de {progress.goal} questões</span>
-              <Link to="/progresso" className="rounded text-accent underline underline-offset-2">Ver progresso</Link>
-            </div>
+            </aside>
           </motion.div>
         )}
 
         {mode === 'loading' && (
-          <motion.div key="loading" {...MODE_MOTION} className="glass rounded-3xl p-8 text-center sm:p-12">
-            <p role="status" className="text-gray-600 dark:text-white/70">{loadingMsg}</p>
+          <motion.div key="loading" {...modeMotion} className="border border-line bg-[var(--bg-raised)] rounded-3xl p-8 text-center sm:p-12">
+            <p role="status" className="text-muted">{loadingMsg}</p>
             <div aria-hidden="true" className="mt-6 space-y-4 text-left">
               <Skeleton className="h-5 w-2/3" />
               <Skeleton className="h-16 w-full" />
@@ -508,7 +527,7 @@ export default function Quiz({ onOpenChat }) {
 
         {mode === 'quiz' && q && (
           <motion.article key={current} ref={focusQuestion} tabIndex={0} aria-label="Questão atual" aria-describedby="quiz-shortcuts"
-            onKeyDown={handleShortcut} {...MODE_MOTION} className="study-card scroll-mt-24">
+            onKeyDown={handleShortcut} {...modeMotion} className="study-card question-paper scroll-mt-24">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-sm font-semibold">Questão {current + 1} de {questions.length}</p>
@@ -520,22 +539,21 @@ export default function Quiz({ onOpenChat }) {
                     toggleFavorite({ ...storedQuestion(q), userAnswer: answers[q.id] })
                     refreshFavorite((value) => value + 1)
                   }}
-                  className={`rounded-lg p-2.5 transition-colors ${favorite ? 'text-yellow-600 dark:text-yellow-400' : 'text-muted hover:text-fg'}`}
-                  title="Favoritar"
+                  className={`rounded-lg p-2.5 transition-colors ${favorite ? 'text-amber-700 dark:text-amber-400' : 'text-muted hover:text-fg'}`}
                   aria-label={favorite ? 'Remover das favoritas' : 'Adicionar às favoritas'}
                 >
                   <Star className="w-4 h-4" fill={favorite ? 'currentColor' : 'none'} />
                 </button>
-                <div className="text-xs text-gray-500 dark:text-white/50">{Object.keys(revealed).length} {Object.keys(revealed).length === 1 ? 'respondida' : 'respondidas'}</div>
+                <div className="text-xs text-muted">{Object.keys(revealed).length} {Object.keys(revealed).length === 1 ? 'respondida' : 'respondidas'}</div>
               </div>
             </div>
             <div className="mb-5 h-2 overflow-hidden rounded-full bg-surface" role="progressbar" aria-label="Questões respondidas" aria-valuenow={Object.keys(revealed).length} aria-valuemin={0} aria-valuemax={questions.length}>
-              <div className="bar-smooth h-full bg-neon-cyan" style={{ transform: `scaleX(${Object.keys(revealed).length / questions.length})` }} />
+              <div className="bar-smooth h-full bg-[var(--accent)]" style={{ transform: `scaleX(${Object.keys(revealed).length / questions.length})` }} />
             </div>
-            <div className="mb-6 flex flex-wrap gap-2" aria-label="Navegação das questões">
+            <div className="question-steps mb-6 flex flex-wrap gap-2" aria-label="Navegação das questões">
               {questions.map((item, index) => <button key={item.id} onClick={() => setCurrent(index)} aria-label={`Ir para questão ${index + 1}${revealed[item.id] ? ', respondida' : ''}`}
                 aria-current={index === current ? 'step' : undefined}
-                className={`h-11 w-11 rounded-lg text-sm font-semibold sm:h-9 sm:w-9 ${index === current ? 'bg-neon-cyan text-ink-950' : revealed[item.id] ? 'bg-emerald-500/20 text-emerald-500' : 'glass hover:bg-white/10'}`}>{index + 1}</button>)}
+                className={`h-11 w-11 rounded-lg border text-sm font-semibold sm:h-9 sm:w-9 transition-colors ${index === current ? 'border-[var(--accent)] bg-[var(--accent)] text-white dark:text-[#111210]' : revealed[item.id] ? 'border-[var(--accent-line)] bg-[var(--accent-soft)] text-accent' : 'border-line bg-[var(--bg)] text-muted hover:bg-[var(--bg-subtle)] hover:text-fg'}`}>{index + 1}</button>)}
             </div>
             <p id="quiz-shortcuts" className="sr-only">Com o painel da questão em foco, use 1 a 5 para responder e as setas para navegar.</p>
             <h2 className="sr-only">Enunciado</h2>
@@ -546,16 +564,16 @@ export default function Quiz({ onOpenChat }) {
                 const selected = answers[q.id] === i
                 const isCorrect = i === q.correct
                 const show = revealed[q.id]
-                let cls = 'glass hover:bg-white/10'
+                let cls = 'border-line bg-[var(--bg)] hover:bg-[var(--bg-subtle)]'
                 if (show) {
                   // A alternativa marcada pelo aluno deve sempre indicar o resultado.
                   // A correta só fica verde quando foi a escolhida pelo aluno.
-                  if (selected && !isCorrect) cls = 'bg-rose-500/20 border-rose-400/60'
-                  else if (isCorrect && selected) cls = 'bg-emerald-500/20 border-emerald-400/60'
-                  else if (isCorrect) cls = 'bg-neon-cyan/10 border-neon-cyan/50'
-                  else cls = 'glass opacity-50'
+                  if (selected && !isCorrect) cls = 'border-[color:rgba(180,84,84,0.35)] bg-[var(--danger-soft)]'
+                  else if (isCorrect && selected) cls = 'border-[var(--accent-line)] bg-[var(--accent-soft)]'
+                  else if (isCorrect) cls = 'border-[var(--accent-line)] bg-[var(--accent-soft)]'
+                  else cls = 'border-line bg-[var(--bg-subtle)] opacity-60'
                 } else if (selected) {
-                  cls = 'bg-neon-cyan/20 border-neon-cyan/60'
+                  cls = 'border-[var(--accent-line)] bg-[var(--accent-soft)]'
                 }
                 return <div key={i}>
                   <button
@@ -566,7 +584,7 @@ export default function Quiz({ onOpenChat }) {
                     className={`answer-choice w-full rounded-2xl border px-3 py-3 text-left disabled:cursor-default sm:px-5 sm:py-4 ${cls}`}
                   >
                     <span className="flex min-w-0 items-start gap-3">
-                      <span className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-sm font-bold shrink-0">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-line bg-[var(--bg-subtle)] text-sm font-semibold text-muted">
                         {String.fromCharCode(65 + i)}
                       </span>
                       <QuestionOption question={q} index={i} className="flex-1 text-sm" />
@@ -575,8 +593,8 @@ export default function Quiz({ onOpenChat }) {
                   <QuestionOptionZoom question={q} index={i} onZoom={setZoom} />
                   {show && selected && <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line px-3 py-2 text-sm">
                     <p ref={focusOutcome} tabIndex={-1} role="status" data-question-id={q.id} className="inline-flex flex-wrap items-center gap-1.5 rounded-sm font-semibold">
-                      {isCorrect ? <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" /> :
-                        <XCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" aria-hidden="true" />}
+                      {isCorrect ? <CheckCircle2 className="h-4 w-4 text-accent" aria-hidden="true" /> :
+                        <XCircle className="h-4 w-4 text-[var(--danger)]" aria-hidden="true" />}
                       <span>{isCorrect ? 'Correto!' : 'Resposta incorreta'}</span>
                       {!isCorrect && <span className="font-normal">Gabarito: {String.fromCharCode(65 + q.correct)}</span>}
                     </p>
@@ -601,15 +619,15 @@ export default function Quiz({ onOpenChat }) {
                   animate={{ opacity: 1, y: 0 }}
                   className={`answer-feedback rounded-2xl p-5 border mb-6 scroll-mt-28 ${
                     answers[q.id] === q.correct
-                      ? 'bg-emerald-500/15 border-emerald-400/40'
-                      : 'bg-rose-500/15 border-rose-400/40'
+                      ? 'border-[var(--accent-line)] bg-[var(--accent-soft)]'
+                      : 'border-[color:rgba(180,84,84,0.28)] bg-[var(--danger-soft)]'
                   }`}
                 >
                   <h2 id="quiz-correction-title" className="mb-2 font-display font-bold">Explicação e revisão</h2>
                   {q.explain && <FormattedExplanation text={q.explain} />}
                     <div className="mt-3 space-y-2">
                       {explanations[q.id]?.pending && <p role="status" className="text-sm text-muted">A IA está preparando a explicação…</p>}
-                      {explanations[q.id]?.error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{explanations[q.id].error}</p>}
+                      {explanations[q.id]?.error && <p role="alert" className="text-sm text-[var(--danger)]">{explanations[q.id].error}</p>}
                       {explanations[q.id]?.text && <FormattedExplanation text={explanations[q.id].text} />}
                       {!explanations[q.id]?.pending && !explanations[q.id]?.text && (!q.explain || answers[q.id] !== q.correct) &&
                         <button type="button" onClick={() => explainAnswer(q)} className="btn btn-ghost !whitespace-normal text-left">
@@ -618,7 +636,7 @@ export default function Quiz({ onOpenChat }) {
                     </div>
                     <button type="button" onClick={() => onOpenChat?.(buildQuestionContext(q, answers[q.id]))} className="btn btn-tutor mt-3 !whitespace-normal text-left"><Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />Perguntar ao tutor sobre esta questão</button>
                     <div className="mt-4 flex flex-wrap gap-2" aria-label="Definir intervalo de revisão">
-                      <span className="w-full text-xs text-gray-500 dark:text-white/60">Como foi para lembrar?</span>
+                      <span className="w-full text-xs text-muted">Como foi para lembrar?</span>
                       {[['again', 'Não lembrei'], ['hard', 'Difícil'], ['good', 'Bom'], ['easy', 'Fácil']].map(([rating, label]) => <button key={rating} type="button" onClick={() => {
                         if (rated[q.id] === rating) return
                         const saved = recordResult(storedQuestion(q), answers[q.id] === q.correct, rating, {
@@ -629,7 +647,7 @@ export default function Quiz({ onOpenChat }) {
                         if (!saved) { toast('Não foi possível atualizar a avaliação desta tentativa.', 'error'); return }
                         setRated((previous) => ({ ...previous, [q.id]: rating }))
                         toast(`Revisão ajustada: ${label.toLowerCase()}.`, 'success')
-                      }} aria-pressed={rated[q.id] === rating} className="glass min-h-8 rounded-lg px-3 py-1.5 text-xs aria-pressed:border-neon-cyan">{label}</button>)}
+                      }} aria-pressed={rated[q.id] === rating} className="min-h-8 rounded-lg border border-line bg-[var(--bg)] px-3 py-1.5 text-xs text-muted transition-colors hover:bg-[var(--bg-subtle)] hover:text-fg aria-pressed:border-[var(--accent-line)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-fg">{label}</button>)}
                     </div>
                 </motion.section>
               )}
@@ -639,27 +657,27 @@ export default function Quiz({ onOpenChat }) {
               <button
                 onClick={() => setCurrent((c) => Math.max(0, c - 1))}
                 disabled={current === 0}
-                className="px-5 py-2.5 rounded-xl glass hover:bg-white/10 text-sm disabled:opacity-40"
+                className="btn btn-ghost !min-h-10 !px-5 !py-2.5 text-sm disabled:opacity-40"
               >
                 Anterior
               </button>
               {current < questions.length - 1 ? (
                 <button
                   onClick={() => setCurrent((c) => c + 1)}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-neon-cyan to-neon-violet text-ink-950 font-semibold text-sm"
+                  className="btn btn-primary !min-h-10 !px-5 !py-2.5 text-sm"
                 >
                   Próxima →
                 </button>
               ) : (
                 <button
                   onClick={requestFinish}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-neon-cyan to-neon-violet text-ink-950 font-semibold text-sm"
+                  className="btn btn-primary !min-h-10 !px-5 !py-2.5 text-sm"
                 >
                   Finalizar
                 </button>
               )}
             </div>
-            {saveFailed && <p role="alert" className="mt-4 text-sm text-rose-700 dark:text-rose-300">
+            {saveFailed && <p role="alert" className="mt-4 text-sm text-[var(--danger)]">
               O navegador impediu salvar esta sessão. Suas respostas desta tentativa estão disponíveis nesta aba.
             </p>}
             <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
@@ -674,20 +692,20 @@ export default function Quiz({ onOpenChat }) {
                 backLabel: 'Continuar agora',
                 confirmLabel: 'Sair sem salvar',
                 onConfirm: () => { setSaveFailed(false); setMode('config') }
-              })} className="min-h-8 text-sm text-rose-700 underline underline-offset-2 dark:text-rose-300">Sair sem salvar</button>}
+              })} className="min-h-8 text-sm text-[var(--danger)] underline underline-offset-2 text-[var(--danger)]">Sair sem salvar</button>}
             </div>
           </motion.article>
         )}
 
         {mode === 'result' && result && (
-          <motion.div key="result" {...MODE_MOTION} className="space-y-6">
-            <div className="glass no-print rounded-3xl p-6 text-center sm:p-8">
+          <motion.div key="result" {...modeMotion} className="space-y-6">
+            <div className="border border-line bg-[var(--bg-raised)] no-print rounded-3xl p-6 text-center sm:p-8">
               <h2 ref={focusResult} tabIndex={-1} className="mb-3 scroll-mt-28 font-display text-xl font-semibold">Resultado da prática</h2>
-              <div className="font-display text-6xl font-bold text-gradient mb-2">
+              <div className="font-display text-6xl font-bold text-accent mb-2">
                 {result.correctCount}/{result.total}
               </div>
-              <p className="text-gray-600 dark:text-white/60 mb-2">Acertos</p>
-              <p className="text-sm text-gray-500 dark:text-white/50">
+              <p className="text-muted mb-2">Acertos</p>
+              <p className="text-sm text-muted">
                 {Math.round((result.correctCount / result.total) * 100)}% de aproveitamento
               </p>
               <p className="mt-2 text-sm text-muted">{result.answered} respondidas · {result.total - result.answered} em branco</p>
@@ -714,7 +732,7 @@ export default function Quiz({ onOpenChat }) {
             </div>
 
             {toReview.length > 0 && (
-              <div className="glass no-print rounded-3xl p-4 sm:p-8">
+              <div className="border border-line bg-[var(--bg-raised)] no-print rounded-3xl p-4 sm:p-8">
                 <h2 className="mb-4 font-display text-xl font-bold">Questões que você errou</h2>
                 <div className="space-y-4 max-h-[420px] overflow-y-auto scrollbar-thin pr-1">
                   {toReview.map((item) => (
@@ -736,10 +754,10 @@ export default function Quiz({ onOpenChat }) {
             )}
 
             <div className="no-print flex flex-wrap justify-center gap-3">
-              <button onClick={reset} className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl font-semibold glass hover:bg-white/10">
+              <button onClick={reset} className="btn btn-ghost">
                 <RotateCcw className="w-4 h-4" /> Novo quiz
               </button>
-              <button onClick={() => window.print()} className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl font-semibold bg-gradient-to-r from-neon-cyan to-neon-violet text-ink-950 no-print">
+              <button onClick={() => window.print()} className="btn btn-primary no-print">
                 Salvar como PDF
               </button>
             </div>

@@ -1,111 +1,193 @@
 import React from 'react'
-import { ArrowRight, Check } from 'lucide-react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Target,
+  CheckCheck,
+  LayoutDashboard,
+  CalendarDays,
+  Flame,
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
+import DockGlass from './DockGlass.jsx'
+import StudyIcon from './StudyIcon.jsx'
 import { readExamDraft } from '../lib/examStorage.js'
 import { readQuizDrafts, reviewQuestions } from '../lib/studyDraft.js'
-
-const options = [
-  { key: 'A', text: 'R$ 135,00' },
-  { key: 'B', text: 'R$ 140,00' },
-  { key: 'C', text: 'R$ 150,00', correct: true },
-  { key: 'D', text: 'R$ 160,00' },
-  { key: 'E', text: 'R$ 180,00' }
-]
-let hasShownHero = false
-
-function QuestionPreview() {
-  return (
-    <div className="hero-preview reveal relative" style={{ '--reveal-delay': '160ms' }}>
-      <div className="preview">
-        <div className="preview-bar">
-          <span className="inline-flex items-center gap-2">
-            Prática · Matemática
-          </span>
-          <span className="text-faint">Exemplo</span>
-        </div>
-
-        <div className="p-5 sm:p-6">
-          <div className="flex items-center justify-between text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-faint">
-            <span>Veja como funciona</span>
-          </div>
-
-          <p className="mt-4 text-[0.95rem] leading-relaxed text-fg">
-            Uma loja vende um produto por R$ 120,00. No mês seguinte, o preço sobe 25%.
-            Qual é o novo preço?
-          </p>
-
-          <div className="mt-4 grid gap-2 sm:grid-cols-2">
-            {options.map((option) => (
-              <div key={option.key} className={`opt ${option.correct ? 'opt-correct' : ''}`}>
-                <span className="opt-key">{option.key}</span>
-                <span className="flex-1">{option.text}</span>
-                {option.correct && <Check className="h-3.5 w-3.5 text-accent" />}
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-4 rounded-xl border border-line bg-surface p-3.5">
-            <p className="flex items-center gap-1.5 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-accent">
-              <Check className="h-3.5 w-3.5" /> Correto
-            </p>
-            <p className="mt-1.5 text-[0.8rem] leading-relaxed text-muted">
-              25% de 120 = 30. Somando ao valor original: 120 + 30 = R$ 150,00.
-            </p>
-          </div>
-        </div>
-      </div>
-
-    </div>
-  )
-}
+import {
+  getDashboard,
+  getProgress,
+  getStreak,
+  todayCount,
+} from '../lib/progress.js'
 
 export default function Hero() {
-  const playEntrance = !hasShownHero
-  React.useEffect(() => { hasShownHero = true }, [])
   const exam = readExamDraft()
   const { practice, review } = readQuizDrafts()
   const due = reviewQuestions().length
-  const next = exam ? { to: '/simulados', label: 'Continuar simulado' }
-    : practice ? { to: '/quiz/Geral?estudo=continuar-pratica', label: 'Continuar meu treino' }
-    : review ? { to: '/quiz/Geral?estudo=continuar-revisao', label: 'Continuar minha revisão' }
-    : due ? { to: '/quiz/Matemática?estudo=revisao', label: `Revisar ${due} ${due === 1 ? 'questão' : 'questões'}` }
-    : null
+  const progress = getProgress()
+  const dashboard = getDashboard()
+  const today = todayCount(progress)
+  const streak = getStreak(progress)
+  const next = exam
+    ? {
+        to: '/simulados',
+        title: 'Seu simulado está em andamento.',
+        label: 'Continuar simulado',
+        note: 'Retome as questões do ponto em que parou.',
+        icon: 'exam',
+      }
+    : practice
+      ? {
+          to: '/quiz/Geral?estudo=continuar-pratica',
+          title: 'Continue sua prática.',
+          label: 'Continuar prática',
+          note: 'Suas respostas estão salvas. Continue de onde parou.',
+          icon: 'questions',
+        }
+      : review
+        ? {
+            to: '/quiz/Geral?estudo=continuar-revisao',
+            title: 'Retome sua revisão.',
+            label: 'Continuar revisão',
+            note: 'Volte às questões que precisam de mais atenção.',
+            icon: 'cards',
+          }
+        : due
+          ? {
+              to: '/quiz/Matemática?estudo=revisao',
+              title: 'É hora de revisar.',
+              label: `Revisar ${due} ${due === 1 ? 'questão' : 'questões'}`,
+              note: 'Há questões prontas para sua próxima revisão.',
+              icon: 'cards',
+            }
+          : {
+              to: '/quiz/Matemática',
+              title: 'Pratique para o ENEM',
+              label: 'Começar a estudar',
+              note: 'Escolha um assunto, resolva questões e confira a explicação de cada resposta.',
+              icon: 'questions',
+            }
+
+  const remaining = Math.max(0, progress.goal - today)
+  const date = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date())
   return (
-    <section className={`relative overflow-hidden pb-12 pt-28 sm:pb-16 lg:pt-36 ${playEntrance ? '' : 'hero-seen'}`}>
-      <div className="hero-paper-lines" aria-hidden="true" />
-
-      <div className="relative mx-auto grid w-full max-w-7xl items-center gap-14 px-6 lg:grid-cols-[1.12fr_0.88fr] lg:gap-12">
-        <div>
-          <p className="eyebrow reveal" style={{ '--reveal-delay': '0ms' }}>
-            <span className="eyebrow-dot" aria-hidden="true" />
-            Questões, correção e revisão para o ENEM
-          </p>
-
-          <h1 className="display-title mt-5 font-display text-[clamp(2.05rem,4.7vw,3.9rem)] font-bold">
-            <span className="reveal block" style={{ '--reveal-delay': '70ms' }}>Estude uma matéria.</span>
-            <span className="reveal block" style={{ '--reveal-delay': '140ms' }}>
-              <span className="text-accent">Entenda cada erro.</span>
-            </span>
-          </h1>
-
-          <p className="reveal body-copy mt-6 max-w-xl text-base leading-relaxed text-muted sm:text-lg" style={{ '--reveal-delay': '210ms' }}>
-            Escolha uma matéria, resolva questões do ENEM e volte aos assuntos que precisam de revisão.
-          </p>
-
-          <div className="reveal mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center" style={{ '--reveal-delay': '280ms' }}>
-            {next ? <Link to={next.to} className="btn btn-primary !whitespace-normal w-full sm:w-auto">
-              {next.label} <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link> : <a href="#materias" className="btn btn-primary w-full sm:w-auto">Escolher matéria <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>}
-            <Link to="/simulados" className="btn btn-ghost w-full sm:w-auto">Fazer um simulado</Link>
+    <>
+      <header className="practice-heading dashboard-welcome">
+        <div className="practice-identity">
+          <span className="practice-mark" aria-hidden="true">
+            <LayoutDashboard size={32} />
+          </span>
+          <div>
+            <p className="page-kicker">Início</p>
+            <h1>Seu espaço de estudo</h1>
           </div>
-
-          <p className="reveal mt-8 border-t border-line pt-5 text-sm text-muted" style={{ '--reveal-delay': '350ms' }}>
-            Prática gratuita, sem cadastro. Seu progresso fica salvo neste navegador.
-          </p>
         </div>
-
-        <QuestionPreview />
+        <p className="home-date">
+          <CalendarDays size={18} />
+          {date}
+        </p>
+      </header>
+      <div className="practice-config home-overview">
+        <section className="home-practice">
+          <div className="home-copy">
+            <span>
+              <StudyIcon name={next.icon} size={18} />
+              Prática do dia
+            </span>
+            <h2>{next.title}</h2>
+            <p>{next.note}</p>
+            <div className="home-actions">
+              <Link to={next.to} className="btn btn-primary">
+                {next.label}
+                <ArrowRight size={17} />
+              </Link>
+              <a href="#materias" className="btn btn-ghost">
+                Escolher matéria
+              </a>
+            </div>
+          </div>
+          <div className="home-art" aria-hidden="true">
+            <img width="340" height="330" src="/study-star.svg" alt="" />
+          </div>
+        </section>
+        <section
+          className="home-summary liquid-panel"
+          aria-label="Resumo do estudo"
+        >
+          <DockGlass />
+          <Link
+            to="/progresso"
+            className="home-goal"
+            aria-label={`Meta do dia: ${today} de ${progress.goal} questões. Ver progresso`}
+          >
+            <div>
+              <h2>Meta de hoje</h2>
+              <ArrowUpRight size={18} />
+            </div>
+            <p>
+              <strong>
+                {today} / {progress.goal}
+              </strong>{' '}
+              {progress.goal === 1 ? 'questão' : 'questões'}
+            </p>
+            <div className="home-bar">
+              <span
+                style={{
+                  width: Math.min(100, (today / progress.goal) * 100) + '%',
+                }}
+              />
+            </div>
+            <small>
+              {remaining === 0
+                ? 'Meta concluída'
+                : remaining === 1
+                  ? 'Falta 1 questão'
+                  : `Faltam ${remaining} questões`}
+            </small>
+          </Link>
+          <div className="home-stats">
+            {[
+              {
+                icon: CheckCheck,
+                label: 'Questões respondidas',
+                value: dashboard.total,
+                detail: 'Histórico salvo',
+              },
+              {
+                icon: Target,
+                label: 'Taxa de acertos',
+                value: dashboard.total ? `${dashboard.rate}%` : '—',
+                detail: dashboard.total
+                  ? `${dashboard.correct} respostas corretas`
+                  : 'Disponível após a primeira resposta',
+              },
+              {
+                icon: Flame,
+                label: 'Dias de constância',
+                value: streak,
+                detail:
+                  streak === 1
+                    ? '1 dia de estudo seguido'
+                    : `${streak} dias de estudo seguidos`,
+              },
+            ].map(({ icon: Icon, label, value, detail }) => (
+              <Link to="/progresso" key={label} className="dashboard-metric">
+                <Icon size={17} aria-hidden="true" />
+                <span>{label}</span>
+                <strong>{value}</strong>
+                <span className="sr-only">{detail}</span>
+              </Link>
+            ))}
+          </div>
+          <Link className="home-report" to="/progresso">
+            Ver meu progresso <ArrowRight size={16} />
+          </Link>
+        </section>
       </div>
-    </section>
+    </>
   )
 }
